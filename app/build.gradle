@@ -123,7 +123,11 @@ android {
 			enable true
 			reset()
 			include(*activeAbiFilters)
-			universalApk !debugOnlyAbiBuild
+			// When every ABI is forced, split per ABI instead of emitting one universal APK: a
+			// universal debug APK carries four copies of every native library and is ~690MB, while
+			// each split is ~170MB and installs on its own architecture. Devices whose ABI is
+			// unknown can still use the universal APK if it is enabled below.
+			universalApk !debugOnlyAbiBuild && !forceAllAbis
 		}
 	}
 	buildFeatures {
