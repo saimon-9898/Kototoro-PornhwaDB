@@ -115,9 +115,14 @@ class PornhwaDbEnrichmentTest {
     }
 
     @Test
-    fun `content without chapters is returned untouched`() {
+    fun `content without chapters still gets genres`() {
         val original = content().copy(chapters = null)
-        assertSame(original, useCase.enrich(original, work))
+        val enriched = useCase.enrich(original, work)
+        // Genres are work-level, so they no longer depend on there being chapters to decorate.
+        assertEquals(1, enriched.tags.size)
+        assertEquals("Romance", enriched.tags.single().title)
+        // The chapter list itself is untouched.
+        assertNull(enriched.chapters)
     }
 
     @Test
