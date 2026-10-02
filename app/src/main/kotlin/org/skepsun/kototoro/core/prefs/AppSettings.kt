@@ -634,6 +634,16 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
         get() = prefs.getString(KEY_HIDDEN_LANGUAGE_PRESET, null)
         set(value) = prefs.edit { putString(KEY_HIDDEN_LANGUAGE_PRESET, value) }
 
+    /**
+     * PornhwaDB REST API key.
+     *
+     * Optional: the PornhwaDB metadata source falls back to the public catalogue export when this
+     * is unset, so the feature works without a key. Stored in preferences and never compiled in.
+     */
+    var pornhwaDbApiKey: String?
+        get() = prefs.getString(KEY_PORN_HWA_DB_API_KEY, null)?.takeIf { it.isNotBlank() }
+        set(value) = prefs.edit { putString(KEY_PORN_HWA_DB_API_KEY, value.orEmpty()) }
+
     var isShowContentTypeFilter: Boolean
         get() = prefs.getBoolean(KEY_SHOW_CONTENT_TYPE_FILTER, true)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_CONTENT_TYPE_FILTER, value) }
@@ -2872,6 +2882,7 @@ class AppSettings @Inject constructor(@ApplicationContext private val context: C
         const val KEY_HIDDEN_CONTENT_TYPE = "hidden_content_type"
         const val KEY_SHOW_SOURCE_TAG_FILTER = "show_source_tag_filter"
         const val KEY_HIDDEN_SOURCE_TAG = "hidden_source_tag"
+        const val KEY_PORN_HWA_DB_API_KEY = "pornhwadb_api_key"
         const val KEY_ACTIVE_SOURCE_PRESET_ID = "active_source_preset_id"
         const val KEY_SOURCES_GROUPED_BY_LANGUAGE = "sources_grouped_by_language"
         const val KEY_CUSTOM_GLASS_PRESETS = "custom_glass_presets"

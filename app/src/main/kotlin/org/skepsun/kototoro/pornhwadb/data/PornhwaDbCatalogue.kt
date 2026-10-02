@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.skepsun.kototoro.core.network.ContentHttpClient
+import org.skepsun.kototoro.core.prefs.AppSettings
 import java.io.File
 import java.util.zip.GZIPInputStream
 import javax.inject.Inject
@@ -34,12 +35,13 @@ class PornhwaDbCatalogue @Inject constructor(
     @ContentHttpClient private val client: OkHttpClient,
     private val json: Json,
     /**
-     * Supplies the REST API key, or null when the user has not set one.
+     * Holds the optional REST API key.
      *
-     * Injected as a provider rather than a constant so no key is ever compiled into the APK, and so
-     * the feature still works without one via the public export.
+     * Injected rather than passed as a lambda because Dagger cannot provide a bare function type.
+     * The key is never compiled into the APK, and the feature still works without one via the
+     * public export.
      */
-    private val apiKeyProvider: () -> String? = { null },
+    private val settings: AppSettings,
 ) {
 
     private val cacheFile: File
@@ -136,7 +138,7 @@ class PornhwaDbCatalogue @Inject constructor(
      * envelope, so the same [PornhwaDbWork] model decodes both.
      */
     suspend fun fetchWorkFromApi(slug: String): PornhwaDbWorkDetails? {
-        val apiKey = apiKeyProvider() ?: return null
+        val apiKey = settings.pornhwaDbApiKey ?: return null
         return withContext(Dispatchers.IO) {
             val request = Request.Builder()
                 .url("$API_BASE/pornhwa/$slug")
