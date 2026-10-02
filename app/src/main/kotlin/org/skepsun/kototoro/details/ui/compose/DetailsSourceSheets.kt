@@ -128,6 +128,52 @@ fun MetadataSourceSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    Text(
+                        text = stringResource(R.string.details_metadata_pornhwadb_title),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.details_metadata_pornhwadb_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SourceSearchField(
+                        value = pornhwaDbQuery,
+                        onValueChange = onPornhwaDbQueryChange,
+                        onSearch = onPornhwaDbSearch,
+                    )
+                    if (pornhwaDbOptions.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            itemsIndexed(
+                                items = pornhwaDbOptions,
+                                key = { _, option -> option.key },
+                            ) { _, option ->
+                                SourceOptionCard(
+                                    displayModel = option.resolveDisplayModel(
+                                        role = DetailsSourceRole.METADATA,
+                                        currentContent = currentContent,
+                                        linkedTrackingItem = null,
+                                        strings = DetailsSourceDisplayStrings(
+                                            unavailableText = unavailableText,
+                                            metadataBindingLabel = stringResource(R.string.details_entity_metadata_binding),
+                                            readingSourceLabel = stringResource(R.string.details_reading_source),
+                                            pornhwaDbLabel = stringResource(R.string.details_metadata_pornhwadb_title),
+                                        ),
+                                        isSelected = option == selectedOption || option.isSelected,
+                                    ),
+                                    scrobblingStatuses = scrobblingStatuses,
+                                    onTrackingStatusClick = { _, _ -> },
+                                    onClick = {
+                                        onDismissRequest()
+                                        onSelectOption(option)
+                                    },
+                                    onLongClick = {},
+                                )
+                            }
+                        }
+                    }
                     if (currentOptions.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(
@@ -194,52 +240,6 @@ fun MetadataSourceSheet(
                         onValueChange = onSearchQueryChange,
                         onSearch = onSearch,
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Text(
-                        text = stringResource(R.string.details_metadata_pornhwadb_title),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.details_metadata_pornhwadb_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    SourceSearchField(
-                        value = pornhwaDbQuery,
-                        onValueChange = onPornhwaDbQueryChange,
-                        onSearch = onPornhwaDbSearch,
-                    )
-                    if (pornhwaDbOptions.isNotEmpty()) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(
-                                items = pornhwaDbOptions,
-                                key = { _, option -> option.key },
-                            ) { _, option ->
-                                SourceOptionCard(
-                                    displayModel = option.resolveDisplayModel(
-                                        role = DetailsSourceRole.METADATA,
-                                        currentContent = currentContent,
-                                        linkedTrackingItem = null,
-                                        strings = DetailsSourceDisplayStrings(
-                                            unavailableText = unavailableText,
-                                            metadataBindingLabel = stringResource(R.string.details_entity_metadata_binding),
-                                            readingSourceLabel = stringResource(R.string.details_reading_source),
-                                            pornhwaDbLabel = stringResource(R.string.details_metadata_pornhwadb_title),
-                                        ),
-                                        isSelected = option == selectedOption || option.isSelected,
-                                    ),
-                                    scrobblingStatuses = scrobblingStatuses,
-                                    onTrackingStatusClick = { _, _ -> },
-                                    onClick = {
-                                        onDismissRequest()
-                                        onSelectOption(option)
-                                    },
-                                    onLongClick = {},
-                                )
-                            }
-                        }
-                    }
                     searchServices
                         .filter { it !in authorizedServices }
                         .takeIf { it.isNotEmpty() }
