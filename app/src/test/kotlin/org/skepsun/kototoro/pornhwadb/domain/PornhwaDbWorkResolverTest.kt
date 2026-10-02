@@ -1,5 +1,6 @@
 package org.skepsun.kototoro.pornhwadb.domain
 
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -7,9 +8,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.skepsun.kototoro.pornhwadb.PornhwaDbTestSource
 import org.skepsun.kototoro.parsers.model.Content
-import org.skepsun.kototoro.parsers.model.ContentSource
-import org.skepsun.kototoro.parsers.model.ContentType
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbCatalogue
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails
 
@@ -51,14 +51,14 @@ class PornhwaDbWorkResolverTest {
         tags = emptySet(),
         state = null,
         authors = emptySet(),
-        source = TestSource,
+        source = PornhwaDbTestSource,
         sourceData = sourceData,
     )
 
     @Test
     fun `resolves an exact title`() = runTest {
         val target = work(596, "100% Personal")
-        every { catalogue.getIndex() } returns mockk {
+        coEvery { catalogue.getIndex() } returns mockk {
             every { size } returns 1
             every { search("100% personal", limit = 1) } returns listOf(target)
             every { search("100% personal", limit = 8) } returns listOf(target)
@@ -69,7 +69,7 @@ class PornhwaDbWorkResolverTest {
     @Test
     fun `ignores case and surrounding whitespace`() = runTest {
         val target = work(596, "100% Personal")
-        every { catalogue.getIndex() } returns mockk {
+        coEvery { catalogue.getIndex() } returns mockk {
             every { size } returns 1
             every { search("100% personal", limit = 1) } returns listOf(target)
             every { search("100% personal", limit = 8) } returns listOf(target)
@@ -79,7 +79,7 @@ class PornhwaDbWorkResolverTest {
 
     @Test
     fun `returns null when nothing matches`() = runTest {
-        every { catalogue.getIndex() } returns mockk {
+        coEvery { catalogue.getIndex() } returns mockk {
             every { size } returns 1
             every { search(any(), limit = any()) } returns emptyList()
         }
@@ -88,7 +88,7 @@ class PornhwaDbWorkResolverTest {
 
     @Test
     fun `returns null for a blank title without querying`() = runTest {
-        every { catalogue.getIndex() } returns mockk { every { size } returns 1 }
+        coEvery { catalogue.getIndex() } returns mockk { every { size } returns 1 }
         assertNull(PornhwaDbWorkResolver(catalogue).findByTitle("   "))
     }
 
@@ -96,7 +96,7 @@ class PornhwaDbWorkResolverTest {
     fun `an explicit id short-circuits the title search`() = runTest {
         val byId = work(596, "100% Personal")
         val different = work(1, "Some Other Work")
-        every { catalogue.getIndex() } returns mockk {
+        coEvery { catalogue.getIndex() } returns mockk {
             every { size } returns 2
             every { findById(596) } returns byId
             every { search(any(), limit = any()) } returns listOf(different)
@@ -107,14 +107,8 @@ class PornhwaDbWorkResolverTest {
 
     @Test
     fun `an empty catalogue resolves to null`() = runTest {
-        every { catalogue.getIndex() } returns mockk { every { size } returns 0 }
+        coEvery { catalogue.getIndex() } returns mockk { every { size } returns 0 }
         assertNull(PornhwaDbWorkResolver(catalogue).resolve(content("100% Personal")))
     }
 }
 
-/** Minimal Android-free [ContentSource]; the `:app` factory pulls in platform classes. */
-private object TestSource : ContentSource {
-    override val name: String = "TEST"
-    override val locale: String = "en"
-    override val contentType: ContentType = ContentType.MANGA
-}

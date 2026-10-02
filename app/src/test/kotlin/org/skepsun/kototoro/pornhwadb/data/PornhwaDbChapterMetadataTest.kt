@@ -5,9 +5,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.skepsun.kototoro.pornhwadb.PornhwaDbTestSource
 import org.skepsun.kototoro.parsers.model.ContentChapter
-import org.skepsun.kototoro.parsers.model.ContentSource
-import org.skepsun.kototoro.parsers.model.ContentType
 
 /**
  * Chapter-range matching and per-episode metadata.
@@ -65,7 +64,7 @@ class PornhwaDbChapterMetadataTest {
         scanlator = null,
         uploadDate = 0,
         branch = null,
-        source = TestSource,
+        source = PornhwaDbTestSource,
         sourceData = sourceData,
     )
 
@@ -175,9 +174,3 @@ class PornhwaDbChapterMetadataTest {
     }
 }
 
-/** Minimal Android-free [ContentSource]; the `:app` factory pulls in platform classes. */
-private object TestSource : ContentSource {
-    override val name: String = "TEST"
-    override val locale: String = "en"
-    override val contentType: ContentType = ContentType.MANGA
-}

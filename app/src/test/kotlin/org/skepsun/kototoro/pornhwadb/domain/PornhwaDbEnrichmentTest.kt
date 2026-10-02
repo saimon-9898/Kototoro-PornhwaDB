@@ -6,10 +6,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.skepsun.kototoro.pornhwadb.PornhwaDbTestSource
 import org.skepsun.kototoro.parsers.model.Content
 import org.skepsun.kototoro.parsers.model.ContentChapter
-import org.skepsun.kototoro.parsers.model.ContentSource
-import org.skepsun.kototoro.parsers.model.ContentType
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbCharacterRef
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterInfo
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterMetadataCodec
@@ -80,10 +79,10 @@ class PornhwaDbEnrichmentTest {
                 scanlator = null,
                 uploadDate = 0,
                 branch = null,
-                source = TestSource,
+                source = PornhwaDbTestSource,
             )
         },
-        source = TestSource,
+        source = PornhwaDbTestSource,
         sourceData = sourceData,
     )
 
@@ -139,9 +138,3 @@ class PornhwaDbEnrichmentTest {
     }
 }
 
-/** Minimal Android-free [ContentSource]; the `:app` factory pulls in platform classes. */
-private object TestSource : ContentSource {
-    override val name: String = "TEST"
-    override val locale: String = "en"
-    override val contentType: ContentType = ContentType.MANGA
-}
