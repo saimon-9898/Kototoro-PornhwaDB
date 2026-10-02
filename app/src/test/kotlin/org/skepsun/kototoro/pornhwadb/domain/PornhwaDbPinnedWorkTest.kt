@@ -14,7 +14,6 @@ import org.skepsun.kototoro.pornhwadb.data.PornhwaDbIndex
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails
 import org.skepsun.kototoro.parsers.model.Content
 import org.skepsun.kototoro.parsers.model.ContentRating
-import org.skepsun.kototoro.parsers.model.ContentState
 import org.skepsun.kototoro.parsers.model.ContentTag
 
 /**
@@ -52,7 +51,7 @@ class PornhwaDbPinnedWorkTest {
         contentRating = null,
         coverUrl = null,
         tags = emptySet<ContentTag>(),
-        state = ContentState.UNKNOWN,
+        state = null,
         authors = emptySet(),
         source = PornhwaDbTestSource,
         sourceData = sourceData,
