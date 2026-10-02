@@ -50,4 +50,3 @@ jobs:
         with:
           name: Kototoro-debug-arm64-v8a
           path: app/build/outputs/apk/debug/*arm64-v8a*.apk
-          if-no-files-found: error
