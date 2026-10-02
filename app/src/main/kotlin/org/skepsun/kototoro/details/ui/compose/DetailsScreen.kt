@@ -1849,6 +1849,10 @@ private fun DetailsScreenContent(
                     onRemoveOption = viewModel::removeMetadataSourceBinding,
                     onSearchQueryChange = viewModel::updateMetadataSearchQuery,
                     onSearch = viewModel::searchMetadataBindings,
+                    pornhwaDbOptions = metadataSourceOptions.filter { it.isPornhwaDb },
+                    pornhwaDbQuery = viewModel.pornhwaDbSearchQuery.collectAsState().value,
+                    onPornhwaDbQueryChange = viewModel::updatePornhwaDbSearchQuery,
+                    onPornhwaDbSearch = { viewModel.searchPornhwaDb(viewModel.pornhwaDbSearchQuery.value) },
                     onBindResult = viewModel::bindMetadataSource,
                     onOpenResult = { item ->
                         onActionClick(DetailsAction.OpenTrackingDetails(item.service, item.remoteId, item.url))

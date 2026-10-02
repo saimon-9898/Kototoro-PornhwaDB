@@ -366,6 +366,7 @@ class DetailsViewModel @Inject constructor(
     private val trackingSiteMatcher: TrackingSiteMatcher,
     private val migrateUseCase: MigrateUseCase,
     private val dataRepository: org.skepsun.kototoro.core.parser.ContentDataRepository,
+    private val pornhwaDbCatalogue: org.skepsun.kototoro.pornhwadb.data.PornhwaDbCatalogue,
     private val detailsTranslationCache: DetailsTranslationCache,
     private val db: org.skepsun.kototoro.core.db.MangaDatabase,
     private val trackingSiteCacheRepository: org.skepsun.kototoro.tracking.discovery.data.TrackingSiteCacheRepository,
@@ -681,6 +682,24 @@ class DetailsViewModel @Inject constructor(
 
     private var baseLoadedDetails: ContentDetails? = null
     private val trackingMetadataCandidates = MutableStateFlow<List<TrackingMetadataCandidate>>(emptyList())
+
+    /** PornhwaDB works offered in the metadata-source picker. */
+    private val pornhwaDbCandidates = MutableStateFlow<List<PornhwaDbCandidate>>(emptyList())
+
+    /** Current text in the picker's PornhwaDB search field. */
+    val pornhwaDbSearchQuery = MutableStateFlow("")
+
+    fun updatePornhwaDbSearchQuery(query: String) {
+        pornhwaDbSearchQuery.value = query
+    }
+
+    private data class PornhwaDbCandidate(
+        val workId: Long,
+        val title: String,
+        val slug: String,
+        val coverUrl: String?,
+        val chapterCount: Int,
+    )
     private val selectedMetadataSource = MutableStateFlow<MetadataSourceSelection>(initialMetadataSourceSelection())
     private val cachedTrackingDetails = LinkedHashMap<String, org.skepsun.kototoro.tracking.discovery.domain.TrackingSiteItemDetails>()
     private val cachedEntityTrackingDetails = LinkedHashMap<String, org.skepsun.kototoro.tracking.discovery.domain.TrackingSiteItemDetails>()
@@ -692,6 +711,9 @@ class DetailsViewModel @Inject constructor(
             val remoteId: Long,
             val url: String?,
         ) : MetadataSourceSelection
+
+        /** A work picked in PornhwaDB; it decorates chapters but supplies no pages. */
+        data class PornhwaDb(val workId: Long) : MetadataSourceSelection
     }
 
     private data class TrackingMetadataCandidate(
@@ -1488,6 +1510,9 @@ class DetailsViewModel @Inject constructor(
                 serviceId = service.id,
                 remoteId = remoteId,
             )
+            is MetadataSourceSelection.PornhwaDb -> PersistedMetadataSourceSelection.PornhwaDb(
+                remoteId = workId,
+            )
         }
     }
 
@@ -1603,6 +1628,35 @@ class DetailsViewModel @Inject constructor(
         )
     }
 
+    /**
+     * Restores a persisted PornhwaDB binding.
+     *
+     * Re-fetches the work so the picker's entry has a title and cover again, then reloads so the
+     * chapter metadata is applied. A failure here leaves the manga on its reading source, which is
+     * the correct degradation: PornhwaDB only ever adds decoration.
+     */
+    private suspend fun restorePornhwaDbSelection(persisted: PersistedMetadataSourceSelection.PornhwaDb) {
+        val work = runCatchingCancellable {
+            pornhwaDbCatalogue.getIndex().findById(persisted.remoteId)
+        }.getOrNull()
+        if (work == null) {
+            android.util.Log.w("DetailsViewModel", "pornhwadb work ${persisted.remoteId} not in catalogue")
+            return
+        }
+        pornhwaDbCandidates.value = listOf(
+            PornhwaDbCandidate(
+                workId = work.id,
+                title = work.title,
+                slug = work.slug,
+                coverUrl = work.coverUrl,
+                chapterCount = work.chapters.size,
+            ),
+        )
+        selectedMetadataSource.value = MetadataSourceSelection.PornhwaDb(workId = work.id)
+        selectedMetadataSearchService.value = null
+        syncDisplayedState()
+    }
+
     private suspend fun restorePersistedMetadataSourceSelection(mangaId: Long) {
         val persisted = dataRepository.getMetadataSourceSelection(mangaId)
         android.util.Log.d(
@@ -1619,6 +1673,9 @@ class DetailsViewModel @Inject constructor(
             }
             is PersistedMetadataSourceSelection.Tracking -> {
                 restorePersistedMetadataSelection(persisted)
+            }
+            is PersistedMetadataSourceSelection.PornhwaDb -> {
+                restorePornhwaDbSelection(persisted)
             }
         }
     }
@@ -1871,6 +1928,20 @@ class DetailsViewModel @Inject constructor(
                         isSelected = selection is MetadataSourceSelection.Tracking &&
                             selection.service == candidate.service &&
                             selection.remoteId == candidate.remoteId,
+                    )
+                },
+            )
+            addAll(
+                pornhwaDbCandidates.value.map { candidate ->
+                    DetailsSourceOption(
+                        key = "pornhwadb:${candidate.workId}",
+                        remoteId = candidate.workId,
+                        title = candidate.title,
+                        subtitle = candidate.slug,
+                        coverUrl = candidate.coverUrl,
+                        isPornhwaDb = true,
+                        isSelected = selection is MetadataSourceSelection.PornhwaDb &&
+                            selection.workId == candidate.workId,
                     )
                 },
             )
@@ -2817,8 +2888,51 @@ class DetailsViewModel @Inject constructor(
         pendingEntityRelationSections.tryEmit(sections)
     }
 
+    /**
+     * Searches PornhwaDB and populates the metadata-source picker with the results.
+     *
+     * Best-effort: a failed or offline lookup leaves the picker showing only the other sources
+     * rather than surfacing an error, because PornhwaDB is an optional decoration.
+     */
+    fun searchPornhwaDb(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            pornhwaDbCandidates.value = emptyList()
+            return
+        }
+        launchJob(Dispatchers.IO) {
+            val results = runCatchingCancellable {
+                pornhwaDbCatalogue.getIndex().search(trimmed, limit = PORNHWA_DB_SEARCH_LIMIT)
+            }.getOrNull().orEmpty()
+            pornhwaDbCandidates.value = results.map { work ->
+                PornhwaDbCandidate(
+                    workId = work.id,
+                    title = work.title,
+                    slug = work.slug,
+                    coverUrl = work.coverUrl,
+                    chapterCount = work.chapters.size,
+                )
+            }
+            updateSourceOptions()
+        }
+    }
+
     fun selectMetadataSource(option: DetailsSourceOption) {
         when {
+            option.isPornhwaDb && option.remoteId != null -> {
+                val nextSelection = MetadataSourceSelection.PornhwaDb(workId = option.remoteId)
+                if (selectedMetadataSource.value == nextSelection) {
+                    return
+                }
+                selectedMetadataSource.value = nextSelection
+                selectedMetadataSearchService.value = null
+                syncDisplayedState()
+                launchJob(Dispatchers.IO) {
+                    persistMetadataSourceSelectionForCurrentEntity()
+                    // Re-run the load so the freshly bound work's chapter metadata is applied.
+                    reloadDetailsForNewMetadataSource()
+                }
+            }
             option.trackingService != null && option.remoteId != null -> {
                 val nextSelection = MetadataSourceSelection.Tracking(
                     service = option.trackingService,
@@ -4210,5 +4324,11 @@ class DetailsViewModel @Inject constructor(
 
     private fun currentTargetLang(): String {
         return settings.readerTranslationTargetLanguage.ifBlank { "zh" }
+    }
+
+    private companion object {
+
+        /** Cap on PornhwaDB results offered in the picker; the catalogue holds ~1400 works. */
+        const val PORNHWA_DB_SEARCH_LIMIT = 40
     }
 }

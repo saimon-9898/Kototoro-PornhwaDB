@@ -23,12 +23,23 @@ class PornhwaDbWorkResolver @Inject constructor(
 ) {
 
     /** Resolves the work for [content], or null when nothing matches or the catalogue is empty. */
-    suspend fun resolve(content: Content): PornhwaDbWorkDetails? {
+    suspend fun resolve(content: Content): PornhwaDbWorkDetails? = resolveSelected(content) ?: resolveByTitle(content)
+
+    /**
+     * The work the user pinned for [content], via its explicit metadata id.
+     *
+     * Returns null when nothing is pinned, which is the signal for the caller to fall back to a
+     * title match.
+     */
+    suspend fun resolveSelected(content: Content): PornhwaDbWorkDetails? {
         if (catalogue.getIndex().size == 0) return null
-        val byId = content.sourceData
-            ?.let { explicitId(it) }
-            ?.let { id -> id.runCatchingCancellable { catalogue.getIndex().findById(id) }.getOrNull() }
-        if (byId != null) return byId
+        val id = content.sourceData?.let { explicitId(it) } ?: return null
+        return id.runCatchingCancellable { catalogue.getIndex().findById(id) }.getOrNull()
+    }
+
+    /** Title-based lookup, used only when the user has not pinned a work. */
+    suspend fun resolveByTitle(content: Content): PornhwaDbWorkDetails? {
+        if (catalogue.getIndex().size == 0) return null
         return findByTitle(content.title)
     }
 

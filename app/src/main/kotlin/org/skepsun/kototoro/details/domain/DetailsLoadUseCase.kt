@@ -78,7 +78,12 @@ class DetailsLoadUseCase @Inject constructor(
      */
     private suspend fun applyPornhwaDbMetadata(content: Content): Content =
         content.runCatchingCancellable {
-            val work = pornhwaDbResolver.resolve(this) ?: return@runCatchingCancellable this
+            // A pinned selection always wins: the user picked this exact work in the picker.
+            // Only fall back to a title match when nothing is pinned, so a wrong automatic guess
+            // can never override an explicit choice.
+            val work = pornhwaDbResolver.resolveSelected(content)
+                ?: pornhwaDbResolver.resolveByTitle(content)
+                ?: return@runCatchingCancellable this
             pornhwaDbEnrichment.enrich(this, work)
         }.getOrElse { content }
 
