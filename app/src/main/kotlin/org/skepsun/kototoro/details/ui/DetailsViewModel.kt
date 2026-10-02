@@ -2945,10 +2945,13 @@ class DetailsViewModel @Inject constructor(
                 syncDisplayedState()
                 launchJob(Dispatchers.IO) {
                     persistMetadataSourceSelectionForCurrentEntity()
-                    // Deliberately no reload(): reloading re-resolves the reading source and resets
-                    // it to the default, which made the two sources fight each other. The metadata
-                    // and reading source are independent, so binding one must not touch the other.
+                    // A non-forced reload re-runs DetailsLoadUseCase, and with it the PornhwaDB
+                    // enrichment, against the pin just written. force=false keeps it on the stored
+                    // chapter list, so the reading source is not re-fetched and cannot be reset.
+                    // Without this the binding saved fine but nothing on screen changed until the
+                    // user navigated away and back, which read as the feature not working.
                     refreshContextualEntityRelations()
+                    doLoad(force = false)
                 }
             }
             option.trackingService != null && option.remoteId != null -> {
@@ -3680,7 +3683,11 @@ class DetailsViewModel @Inject constructor(
      * manga yet, so the candidate simply becomes its first reading source.
      */
     fun switchReadingSource(content: Content, onComplete: (() -> Unit)? = null) {
-        val selection = selectedMetadataSource.value as? MetadataSourceSelection.Tracking
+        // Every kind of metadata selection has to follow the migration, not just tracking: this used
+        // to cast to Tracking, so a PornhwaDB pin read as null here and was silently dropped. The
+        // migrated row is a new manga with empty metadata columns, so skipping the persist lost the
+        // binding outright and the reading source took over as the metadata source.
+        val selection = selectedMetadataSource.value
         launchLoadingJob(Dispatchers.IO) {
             val currentContent = resolveCurrentLocalContent()
             val targetContent = dataRepository.storeContentAndReturn(content, replaceExisting = false)
@@ -3689,16 +3696,19 @@ class DetailsViewModel @Inject constructor(
             }
             activeMangaIdFlow.value = targetContent.id
             currentLoadIntentOverride = ContentIntent.of(targetContent.id)
-            loadingJob.cancel()
-            loadingJob = doLoad(force = true)
-            if (selection != null) {
+            if (selection is MetadataSourceSelection.Tracking) {
                 runCatchingCancellable {
                     trackingSiteMatcher.confirmMatch(selection.service, targetContent.id, selection.remoteId)
                 }
-                runCatchingCancellable {
-                    persistMetadataSourceSelectionForCurrentEntity()
-                }
             }
+            runCatchingCancellable {
+                // Pinned to the migrated row explicitly: the ambient lookup can still resolve the
+                // manga that was open before the switch. Written before the reload below, which
+                // reads the selection back to resolve the metadata for the new row.
+                persistMetadataSourceSelectionForCurrentEntity(fallbackMangaId = targetContent.id)
+            }
+            loadingJob.cancel()
+            loadingJob = doLoad(force = true)
             withContext(Dispatchers.Main) {
                 onComplete?.invoke()
             }

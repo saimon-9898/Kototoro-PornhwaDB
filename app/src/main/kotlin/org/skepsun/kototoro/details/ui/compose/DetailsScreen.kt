@@ -426,6 +426,10 @@ private fun DetailsScreenContent(
     LaunchedEffect(showMetadataSourceDialog) {
         if (showMetadataSourceDialog && !metadataSearchHasSearched && !metadataSearchLoading) {
             viewModel.searchMetadataBindings()
+            // PornhwaDB has to be queried here too. Every other provider auto-fetches when the
+            // sheet opens, so leaving it to the manual search made it the one option that always
+            // looked empty until you typed something.
+            viewModel.searchPornhwaDb(metadataSearchQuery)
         }
     }
     LaunchedEffect(showReadingSourceDialog, isWorkDetails) {
