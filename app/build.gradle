@@ -31,24 +31,24 @@ def activeAbiFilters = (debugOnlyAbiBuild && !forceAllAbis) ? ['arm64-v8a'] : al
 
 // Android refuses to install an APK whose versionCode is not higher than the one already
 // installed. A rebuild that reuses the old code therefore never lands and the user keeps the
-// previous app - the code changes are in the APK but the phone still shows the old one. The last
-// published build shipped 1239, so never resolve below it: a shallow CI clone makes
-// `git rev-list --count HEAD` return 1, which would turn the next install into a downgrade.
+// previous app - the new code is in the APK but the phone still shows the old one. So the code
+// tracks the commit count: different source means a strictly higher version, and rebuilding the
+// same commit means the same app, which is correct rather than a bug. Deriving it from the commit
+// count also keeps CI and a local build on one scale; a run-number scheme put a local build in the
+// thousands and a CI run number in the tens, so a CI build landed as a downgrade of the local one.
+// Requires a full-history checkout (`fetch-depth: 0`); at depth 1 the count is 1.
 // `-PkototoroVersionCode=N` overrides everything, for a deliberate pin.
-def lastPublishedVersionCode = 1239
-
 def resolveVersionCode() {
+	// Kept inside the method on purpose: a script-level `def` is a local of the script's run()
+	// method and is not visible from here.
+	def lastPublishedVersionCode = 1239
 	if (project.hasProperty('kototoroVersionCode')) {
 		return project.property('kototoroVersionCode').toString().toInteger()
 	}
-	def runNumber = System.getenv('GITHUB_RUN_NUMBER')?.trim()
-	if (runNumber) {
-		return Math.max(lastPublishedVersionCode, runNumber.toInteger())
-	}
 	try {
-		// providers.exec, not project.exec {}: gradle.properties enables the configuration cache,
-		// which rejects the latter at configuration time.
-		def commitCount = providers.exec {
+		// project.providers.exec, not project.exec {}: gradle.properties enables the configuration
+		// cache, which rejects the latter at configuration time.
+		def commitCount = project.providers.exec {
 			commandLine 'git', 'rev-list', '--count', 'HEAD'
 		}.standardOutput.asText.get().trim()
 		return Math.max(lastPublishedVersionCode, commitCount.toInteger())
