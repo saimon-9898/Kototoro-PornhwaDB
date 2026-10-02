@@ -1,0 +1,68 @@
+# Builds the debug APK and runs JVM unit tests on every push to a feature branch.
+#
+# The upstream `debug-build.yml` is `workflow_dispatch` only, so nothing verified a branch push.
+# This workflow exists so a feature branch gets compiled and tested without a manual trigger.
+name: verify-branch
+
+on:
+  push:
+    branches:
+      - 'feat/**'
+      - 'fix/**'
+  pull_request:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run JVM unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests "org.skepsun.kototoro.pornhwadb.*"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pornhwadb-test-reports
+          path: app/build/reports/tests/
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: List APK outputs
+        run: find app/build/outputs/apk -name "*.apk" -type f
+
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kototoro-debug-arm64-v8a
+          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+        if-no-files-found: error
