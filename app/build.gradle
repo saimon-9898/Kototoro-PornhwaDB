@@ -103,6 +103,11 @@ android {
 			localProperties.load(new FileInputStream(localPropertiesFile))
 		}
 		resValue 'string', 'tg_backup_bot_token', localProperties.getProperty('tg_backup_bot_token', '')
+		// The PornhwaDB heading carries the build id so a tester can tell at a glance which APK
+		// is installed. It used to be a hardcoded literal in strings.xml, which froze it at
+		// "build 83a42e8" for every build and so could never identify anything. Stamped from the
+		// resolved versionCode, which already tracks the commit.
+		resValue 'string', 'details_metadata_pornhwadb_title', "Pornhwa DB (build ${appVersionCode})"
 		def dandanAppId = (project.findProperty('dandanplay.appId')
 			?: localProperties.getProperty('dandanplay.appId')
 			?: 'demo_app_id').toString()

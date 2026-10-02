@@ -2132,7 +2132,10 @@
     <string name="details_entity_metadata">Metadata source</string>
     <string name="details_entity_metadata_binding">Metadata binding</string>
     <string name="details_metadata_binding_unavailable">No metadata binding</string>
-    <string name="details_metadata_pornhwadb_title">Pornhwa DB (build 83a42e8)</string>
+    <!-- details_metadata_pornhwadb_title is supplied at build time by resValue in
+         app/build.gradle. It must not be declared here as well: resValue and a literal for the
+         same name is a duplicate resource. A literal here also froze the build id, so every APK
+         read "build 83a42e8" and the heading could never identify the installed build. -->
     <string name="details_metadata_pornhwadb_hint">Adds scene tags and characters to each episode. Requires a reading source for the pages.</string>
     <string name="details_metadata_pornhwadb_searching">Searching Pornhwa DB…</string>
     <string name="details_metadata_pornhwadb_empty">No matches. Try a different title.</string>
