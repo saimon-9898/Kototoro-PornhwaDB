@@ -60,8 +60,8 @@ class PornhwaDbWorkResolverTest {
         val target = work(596, "100% Personal")
         coEvery { catalogue.getIndex() } returns mockk {
             every { size } returns 1
-            every { search("100% personal", limit = 1) } returns listOf(target)
-            every { search("100% personal", limit = 8) } returns listOf(target)
+            every { search("100 personal", limit = 1) } returns listOf(target)
+            every { search("100 personal", limit = 8) } returns listOf(target)
         }
         assertEquals(596, PornhwaDbWorkResolver(catalogue).findByTitle("100% Personal")?.id)
     }
@@ -71,8 +71,8 @@ class PornhwaDbWorkResolverTest {
         val target = work(596, "100% Personal")
         coEvery { catalogue.getIndex() } returns mockk {
             every { size } returns 1
-            every { search("100% personal", limit = 1) } returns listOf(target)
-            every { search("100% personal", limit = 8) } returns listOf(target)
+            every { search("100 personal", limit = 1) } returns listOf(target)
+            every { search("100 personal", limit = 8) } returns listOf(target)
         }
         assertNotNull(PornhwaDbWorkResolver(catalogue).findByTitle("  100% PERSONAL  "))
     }
