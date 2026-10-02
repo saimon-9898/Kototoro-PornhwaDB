@@ -4,6 +4,8 @@ data class DetailsSourceDisplayStrings(
     val unavailableText: String,
     val metadataBindingLabel: String,
     val readingSourceLabel: String,
+    /** Label for a PornhwaDB catalogue binding. Defaults to the generic metadata label. */
+    val pornhwaDbLabel: String = metadataBindingLabel,
 )
 
 enum class DetailsSourceRole {
@@ -41,15 +43,19 @@ fun DetailsSourceOption.toPresentationModel(
         else -> context.strings.unavailableText
     }
     val channelLabel = when {
+        // The slug is an identifier, not a label; showing it would read as a source name.
+        isPornhwaDb -> ""
         context.resolvedTrackingTitle.isNotBlank() -> context.resolvedTrackingTitle
         context.resolvedSourceTitle.isNotBlank() -> context.resolvedSourceTitle
         !subtitle.isNullOrBlank() -> subtitle.orEmpty()
         remoteId != null -> "#$remoteId"
         else -> ""
     }
-    val roleLabel = when (context.role) {
-        DetailsSourceRole.METADATA -> context.strings.metadataBindingLabel
-        DetailsSourceRole.READING_SOURCE -> context.strings.readingSourceLabel
+    val roleLabel = when {
+        // PornhwaDB is a catalogue, not a tracking binding, so it names itself.
+        isPornhwaDb -> context.strings.pornhwaDbLabel
+        context.role == DetailsSourceRole.METADATA -> context.strings.metadataBindingLabel
+        else -> context.strings.readingSourceLabel
     }
     val subtitle = buildString {
         append(roleLabel)

@@ -1945,7 +1945,8 @@ class DetailsViewModel @Inject constructor(
                         key = "pornhwadb:${candidate.workId}",
                         remoteId = candidate.workId,
                         title = candidate.title,
-                        subtitle = candidate.slug,
+                        // No subtitle: the slug is an identifier and rendered as a source name
+                        // wherever the shared display model fell back to it.
                         coverUrl = candidate.coverUrl,
                         isPornhwaDb = true,
                         isSelected = selection is MetadataSourceSelection.PornhwaDb &&
