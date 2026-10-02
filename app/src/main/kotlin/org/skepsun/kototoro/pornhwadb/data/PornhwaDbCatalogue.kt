@@ -77,10 +77,10 @@ class PornhwaDbCatalogue @Inject constructor(
             if (cacheFile.isFile) decode(cacheFile.readBytes()) else null
         }.getOrNull()
         cached ?: runCatching {
-            decode(downloadExport()).also { bytes ->
-                // Best effort: a cache failure must not break a working session.
-                runCatching { cacheFile.writeBytes(bytes) }
-            }
+            val bytes = downloadExport()
+            // Best effort: a cache failure must not break a working session.
+            runCatching { cacheFile.writeBytes(bytes) }
+            decode(bytes)
         }.getOrElse { e ->
             Log.e(TAG, "no catalogue available", e)
             PornhwaDbIndex.EMPTY

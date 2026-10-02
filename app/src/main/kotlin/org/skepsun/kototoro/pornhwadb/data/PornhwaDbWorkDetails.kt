@@ -1,5 +1,7 @@
 package org.skepsun.kototoro.pornhwadb.data
 
+import kotlinx.serialization.Serializable
+
 /**
  * A PornhwaDB work as the app consumes it: normalized, no transport shape leaking.
  */
@@ -19,6 +21,7 @@ data class PornhwaDbWorkDetails(
 )
 
 /** A character reference. [imageUrl] is the portrait shown in the details screen. */
+@Serializable
 data class PornhwaDbCharacterRef(
     val id: Long,
     val name: String,
