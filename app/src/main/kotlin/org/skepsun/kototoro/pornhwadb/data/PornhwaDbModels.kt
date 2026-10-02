@@ -19,6 +19,18 @@ internal data class PornhwaDbExport(
 )
 
 /**
+ * The REST API wraps every payload in a success envelope, unlike the flat export.
+ *
+ * The inner [data] uses the same camelCase field names as the export, so both decode into
+ * [PornhwaDbWork].
+ */
+@Serializable
+internal data class PornhwaDbEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("data") val data: PornhwaDbWork? = null,
+)
+
+/**
  * One work. [chapters] are *scene records*, not readable chapters: the catalogue carries a chapter
  * range plus its tags and characters, and no page images anywhere.
  */

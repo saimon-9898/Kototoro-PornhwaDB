@@ -33,6 +33,13 @@ class PornhwaDbCatalogue @Inject constructor(
     @ApplicationContext private val context: Context,
     @ContentHttpClient private val client: OkHttpClient,
     private val json: Json,
+    /**
+     * Supplies the REST API key, or null when the user has not set one.
+     *
+     * Injected as a provider rather than a constant so no key is ever compiled into the APK, and so
+     * the feature still works without one via the public export.
+     */
+    private val apiKeyProvider: () -> String? = { null },
 ) {
 
     private val cacheFile: File
@@ -121,11 +128,41 @@ class PornhwaDbCatalogue @Inject constructor(
         )
     }
 
+    /**
+     * Fetches one work from the REST API, which is always fresher than the cached export.
+     *
+     * Returns null when no API key is configured or the request fails; the caller then falls back
+     * to the export. The API returns the same camelCase field names as the export, wrapped in an
+     * envelope, so the same [PornhwaDbWork] model decodes both.
+     */
+    suspend fun fetchWorkFromApi(slug: String): PornhwaDbWorkDetails? {
+        val apiKey = apiKeyProvider() ?: return null
+        return withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url("$API_BASE/pornhwa/$slug")
+                .header(API_KEY_HEADER, apiKey)
+                .build()
+            runCatching {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val body = response.body ?: return@use null
+                    val envelope = json.decodeFromString(
+                        PornhwaDbEnvelope.serializer(),
+                        body.byteStream().use { it.readBytes().decodeToString() },
+                    )
+                    envelope.data?.toDetails()
+                }
+            }.getOrNull()
+        }
+    }
+
     private companion object {
 
         const val TAG = "PornhwaDbCatalogue"
         const val DUMP_URL = "https://pornhwadb.com/api/dumps/latest/json"
         const val CACHE_FILE_NAME = "pornhwadb-catalogue.json.gz"
+        const val API_BASE = "https://pornhwadb.com/api"
+        const val API_KEY_HEADER = "X-API-Key"
     }
 }
 
