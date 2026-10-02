@@ -2930,7 +2930,7 @@ class DetailsViewModel @Inject constructor(
                 launchJob(Dispatchers.IO) {
                     persistMetadataSourceSelectionForCurrentEntity()
                     // Re-run the load so the freshly bound work's chapter metadata is applied.
-                    reloadDetailsForNewMetadataSource()
+                    reload()
                 }
             }
             option.trackingService != null && option.remoteId != null -> {
