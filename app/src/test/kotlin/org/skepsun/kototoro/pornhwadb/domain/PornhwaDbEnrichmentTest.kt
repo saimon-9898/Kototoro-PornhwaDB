@@ -72,7 +72,7 @@ class PornhwaDbEnrichmentTest {
         authors = emptySet(),
         chapters = numbers.map {
             ContentChapter(
-                id = 1000 + it.toInt(),
+                id = 1000L + it.toInt(),
                 title = "Chapter ${it.toInt()}",
                 number = it,
                 volume = 0,

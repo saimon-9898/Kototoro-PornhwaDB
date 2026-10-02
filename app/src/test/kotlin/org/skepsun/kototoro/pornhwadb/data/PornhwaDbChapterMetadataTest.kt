@@ -57,7 +57,7 @@ class PornhwaDbChapterMetadataTest {
     )
 
     private fun chapter(number: Float, sourceData: String? = null) = ContentChapter(
-        id = 1000 + number.toInt(),
+        id = 1000L + number.toInt(),
         title = "Chapter ${number.toInt()}",
         number = number,
         volume = 0,
