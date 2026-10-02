@@ -264,6 +264,7 @@ private fun DetailsScreenContent(
     val selectedSupplementalRelationItem by detailsScreenState.selectedSupplementalRelationItem
     val showMetadataSourceDialog by detailsScreenState.showMetadataSourceDialog
     val pornhwaDbSearchQuery by viewModel.pornhwaDbSearchQuery.collectAsState()
+    val pornhwaDbSearchLoading by viewModel.pornhwaDbSearchLoading.collectAsState()
     val showReadingSourceDialog by detailsScreenState.showReadingSourceDialog
     val isModernDockCompact by detailsScreenState.isModernDockCompact
     val toolbarBottomPx by detailsScreenState.toolbarBottomPx
@@ -1853,6 +1854,7 @@ private fun DetailsScreenContent(
                     onSearch = viewModel::searchMetadataBindings,
                     pornhwaDbOptions = metadataSourceOptions.filter { it.isPornhwaDb },
                     pornhwaDbQuery = pornhwaDbSearchQuery,
+                    pornhwaDbLoading = pornhwaDbSearchLoading,
                     onPornhwaDbQueryChange = viewModel::updatePornhwaDbSearchQuery,
                     onPornhwaDbSearch = { viewModel.searchPornhwaDb(pornhwaDbSearchQuery) },
                     onBindResult = viewModel::bindMetadataSource,

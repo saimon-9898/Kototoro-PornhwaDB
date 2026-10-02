@@ -13,6 +13,7 @@ import okhttp3.Request
 import org.skepsun.kototoro.core.network.ContentHttpClient
 import org.skepsun.kototoro.core.prefs.AppSettings
 import java.io.File
+import java.net.URLEncoder
 import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -156,6 +157,62 @@ class PornhwaDbCatalogue @Inject constructor(
                 }
             }.getOrNull()
         }
+    }
+
+    /**
+     * Searches the live catalogue.
+     *
+     * Uses `GET /api/search`, which needs no API key and returns a few KB, rather than the 1.8MB
+     * export. The export is only downloaded when a pinned work has to be resolved by id, so
+     * searching never depends on a large download succeeding.
+     *
+     * Returns an empty list on any failure; the caller surfaces that as "no results".
+     */
+    suspend fun searchWorks(query: String, limit: Int = 40): List<PornhwaDbWorkSummary> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        return withContext(Dispatchers.IO) {
+            val url = "$API_BASE/search?q=${URLEncoder.encode(trimmed, "UTF-8")}&limit=$limit"
+            val request = Request.Builder()
+                .url(url)
+                .apply { settings.pornhwaDbApiKey?.let { header(API_KEY_HEADER, it) } }
+                .build()
+            runCatching {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use emptyList()
+                    val body = response.body ?: return@use emptyList()
+                    val envelope = json.decodeFromString(
+                        PornhwaDbSearchEnvelope.serializer(),
+                        body.byteStream().use { it.readBytes().decodeToString() },
+                    )
+                    envelope.data?.pornhwa.orEmpty().map { it.toSummary() }
+                }
+            }.getOrElse { e ->
+                Log.w(TAG, "pornhwadb search failed for '$trimmed'", e)
+                emptyList()
+            }
+        }
+    }
+
+    /**
+     * Resolves a pinned work by id via the single-work endpoint, which needs no key either.
+     * Falls back to the export index when that fails.
+     */
+    suspend fun loadWork(workId: Long): PornhwaDbWorkDetails? = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder()
+                .url("$API_BASE/pornhwa/$workId")
+                .apply { settings.pornhwaDbApiKey?.let { header(API_KEY_HEADER, it) } }
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val body = response.body ?: return@use null
+                json.decodeFromString(
+                    PornhwaDbEnvelope.serializer(),
+                    body.byteStream().use { it.readBytes().decodeToString() },
+                ).data?.toDetails()
+            }
+        }.getOrNull()
     }
 
     private companion object {

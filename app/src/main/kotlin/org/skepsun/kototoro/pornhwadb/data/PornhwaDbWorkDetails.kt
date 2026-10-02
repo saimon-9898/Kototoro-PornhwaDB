@@ -3,6 +3,22 @@ package org.skepsun.kototoro.pornhwadb.data
 import kotlinx.serialization.Serializable
 
 /**
+ * A work as it appears in search results.
+ *
+ * Deliberately shallow: a search hit carries no chapters or characters, so the picker stays fast
+ * and the full record is only fetched when a work is actually bound.
+ */
+data class PornhwaDbWorkSummary(
+    val id: Long,
+    val slug: String,
+    val title: String,
+    val coverUrl: String?,
+    val chapterCount: Int,
+    val authors: List<String>,
+    val artists: List<String>,
+)
+
+/**
  * A PornhwaDB work as the app consumes it: normalized, no transport shape leaking.
  */
 data class PornhwaDbWorkDetails(
@@ -105,4 +121,14 @@ private fun PornhwaDbChapterScene.toInfo() = PornhwaDbChapterInfo(
     description = description?.takeIf { it.isNotBlank() },
     tags = tags,
     characters = characters.map { it.toRef() },
+)
+/** Converts a shallow search hit into the app-facing summary. */
+internal fun PornhwaDbWorkSummaryDto.toSummary() = PornhwaDbWorkSummary(
+    id = id,
+    slug = slug,
+    title = title,
+    coverUrl = coverImage?.takeIf { it.isNotBlank() },
+    chapterCount = chapterCount,
+    authors = authors,
+    artists = artists,
 )

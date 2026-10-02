@@ -93,6 +93,7 @@ fun MetadataSourceSheet(
     pornhwaDbQuery: String = "",
     onPornhwaDbQueryChange: (String) -> Unit = {},
     onPornhwaDbSearch: () -> Unit = {},
+    pornhwaDbLoading: Boolean = false,
 ) {
     var pendingBindTarget by remember { mutableStateOf<TrackingSiteItem?>(null) }
     val visibleSections = remember(searchServices, searchSections) {
@@ -144,6 +145,19 @@ fun MetadataSourceSheet(
                         onValueChange = onPornhwaDbQueryChange,
                         onSearch = onPornhwaDbSearch,
                     )
+                    if (pornhwaDbLoading) {
+                        Text(
+                            text = stringResource(R.string.details_metadata_pornhwadb_searching),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (pornhwaDbQuery.isNotBlank() && pornhwaDbOptions.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.details_metadata_pornhwadb_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (pornhwaDbOptions.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(

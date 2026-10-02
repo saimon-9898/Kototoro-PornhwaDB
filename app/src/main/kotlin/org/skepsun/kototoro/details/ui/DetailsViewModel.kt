@@ -689,6 +689,9 @@ class DetailsViewModel @Inject constructor(
     /** Current text in the picker's PornhwaDB search field. */
     val pornhwaDbSearchQuery = MutableStateFlow("")
 
+    /** True while a PornhwaDB search is in flight, so the sheet can say so instead of looking empty. */
+    val pornhwaDbSearchLoading = MutableStateFlow(false)
+
     fun updatePornhwaDbSearchQuery(query: String) {
         pornhwaDbSearchQuery.value = query
     }
@@ -1645,9 +1648,7 @@ class DetailsViewModel @Inject constructor(
      * the correct degradation: PornhwaDB only ever adds decoration.
      */
     private suspend fun restorePornhwaDbSelection(persisted: PersistedMetadataSourceSelection.PornhwaDb) {
-        val work = runCatchingCancellable {
-            pornhwaDbCatalogue.getIndex().findById(persisted.remoteId)
-        }.getOrNull()
+        val work = pornhwaDbCatalogue.loadWork(persisted.remoteId)
         if (work == null) {
             android.util.Log.w("DetailsViewModel", "pornhwadb work ${persisted.remoteId} not in catalogue")
             return
@@ -2906,6 +2907,7 @@ class DetailsViewModel @Inject constructor(
     fun searchPornhwaDb(query: String) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
+            pornhwaDbSearchLoading.value = false
             // Clearing the box must not erase the current binding either.
             val pinned = (selectedMetadataSource.value as? MetadataSourceSelection.PornhwaDb)
                 ?.let { selection -> pornhwaDbCandidates.value.firstOrNull { it.workId == selection.workId } }
@@ -2913,10 +2915,10 @@ class DetailsViewModel @Inject constructor(
             updateSourceOptions()
             return
         }
+        pornhwaDbSearchLoading.value = true
         launchJob(Dispatchers.IO) {
-            val results = runCatchingCancellable {
-                pornhwaDbCatalogue.getIndex().search(trimmed, limit = PORNHWA_DB_SEARCH_LIMIT)
-            }.getOrNull().orEmpty()
+            val results = pornhwaDbCatalogue.searchWorks(trimmed, limit = PORNHWA_DB_SEARCH_LIMIT)
+            pornhwaDbSearchLoading.value = false
             val mapped = results.map { work ->
                 PornhwaDbCandidate(
                     workId = work.id,
@@ -2950,8 +2952,10 @@ class DetailsViewModel @Inject constructor(
                 syncDisplayedState()
                 launchJob(Dispatchers.IO) {
                     persistMetadataSourceSelectionForCurrentEntity()
-                    // Re-run the load so the freshly bound work's chapter metadata is applied.
-                    reload()
+                    // Deliberately no reload(): reloading re-resolves the reading source and resets
+                    // it to the default, which made the two sources fight each other. The metadata
+                    // and reading source are independent, so binding one must not touch the other.
+                    refreshContextualEntityRelations()
                 }
             }
             option.trackingService != null && option.remoteId != null -> {

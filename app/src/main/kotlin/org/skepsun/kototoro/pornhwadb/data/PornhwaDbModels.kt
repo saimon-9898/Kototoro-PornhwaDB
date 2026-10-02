@@ -97,3 +97,29 @@ internal data class PornhwaDbRating(
     @SerialName("averageRating") val averageRating: Float? = null,
     @SerialName("totalRatings") val totalRatings: Int = 0,
 )
+/**
+ * Search response. The payload is split across three arrays and only [pornhwa] is used: a search
+ * result identifies a work, and the full record is fetched separately when a work is bound.
+ */
+@Serializable
+internal data class PornhwaDbSearchEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("data") val data: PornhwaDbSearchData? = null,
+)
+
+@Serializable
+internal data class PornhwaDbSearchData(
+    @SerialName("pornhwa") val pornhwa: List<PornhwaDbWorkSummaryDto> = emptyList(),
+)
+
+/** One search hit. Deliberately shallow: it carries no chapters or characters. */
+@Serializable
+internal data class PornhwaDbWorkSummaryDto(
+    @SerialName("id") val id: Long = 0,
+    @SerialName("title") val title: String = "",
+    @SerialName("slug") val slug: String = "",
+    @SerialName("coverImage") val coverImage: String? = null,
+    @SerialName("chapterCount") val chapterCount: Int = 0,
+    @SerialName("authors") val authors: List<String> = emptyList(),
+    @SerialName("artists") val artists: List<String> = emptyList(),
+)
