@@ -136,5 +136,39 @@ class PornhwaDbEnrichmentTest {
         assertEquals("Translated", enriched.chapters!!.single().branch)
         assertNotNull(enriched.chapters!!.single().sourceData)
     }
+
+    @Test
+    fun `catalogue genres land in the content tags`() {
+        val enriched = useCase.enrich(content(31f), work)
+        val romance = enriched.tags.singleOrNull { it.title == "Romance" }
+        assertNotNull(romance, "expected the catalogue genre to be added, got ${enriched.tags}")
+        // Namespaced so it cannot collide with a tag of the reading source's own.
+        assertEquals("pornhwadb:genre:romance", romance!!.key)
+    }
+
+    @Test
+    fun `a genre the source already reported is not duplicated`() {
+        val tagged = content(31f).let { c ->
+            c.copy(
+                tags = setOf(
+                    org.skepsun.kototoro.parsers.model.ContentTag(
+                        title = "Romance",
+                        key = "romance",
+                        source = PornhwaDbTestSource,
+                    ),
+                ),
+            )
+        }
+        val enriched = useCase.enrich(tagged, work)
+        assertEquals(1, enriched.tags.size)
+        assertEquals("romance", enriched.tags.single().key)
+    }
+
+    @Test
+    fun `tags survive when the work has no genres`() {
+        val noGenres = work.copy(genres = emptyList())
+        val enriched = useCase.enrich(content(31f), noGenres)
+        assertTrue(enriched.tags.isEmpty())
+    }
 }
 

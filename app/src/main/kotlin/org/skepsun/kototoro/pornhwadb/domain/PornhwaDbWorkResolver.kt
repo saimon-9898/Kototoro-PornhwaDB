@@ -23,18 +23,28 @@ class PornhwaDbWorkResolver @Inject constructor(
 ) {
 
     /** Resolves the work for [content], or null when nothing matches or the catalogue is empty. */
-    suspend fun resolve(content: Content): PornhwaDbWorkDetails? = resolveSelected(content) ?: resolveByTitle(content)
+    suspend fun resolve(content: Content, pinnedWorkId: Long? = null): PornhwaDbWorkDetails? =
+        resolveSelected(pinnedWorkId) ?: resolveByTitle(content)
 
     /**
-     * The work the user pinned for [content], via its explicit metadata id.
+     * The work the user pinned for a manga, given the catalogue id they chose.
+     *
+     * [pinnedWorkId] comes from the manga's `metadataSourceKind`/`metadataSourceRemoteId` columns,
+     * which is where the picker persists it. It used to be read out of `manga.sourceData` instead,
+     * but that column belongs to the Cloudstream and TVBox metadata payloads, so the pin was never
+     * actually found there and every lookup silently fell through to the title match.
      *
      * Returns null when nothing is pinned, which is the signal for the caller to fall back to a
      * title match.
      */
-    suspend fun resolveSelected(content: Content): PornhwaDbWorkDetails? {
+    suspend fun resolveSelected(pinnedWorkId: Long?): PornhwaDbWorkDetails? {
+        if (pinnedWorkId == null) return null
         if (catalogue.getIndex().size == 0) return null
-        val id = content.sourceData?.let { explicitId(it) } ?: return null
-        return id.runCatchingCancellable { catalogue.getIndex().findById(id) }.getOrNull()
+        // The export first: it is already decoded and holds chapters. The single-work endpoint is
+        // the fallback, so a work added since the export was cached still resolves.
+        return pinnedWorkId.runCatchingCancellable { catalogue.getIndex().findById(pinnedWorkId) }
+            .getOrNull()
+            ?: pinnedWorkId.runCatchingCancellable { catalogue.loadWork(pinnedWorkId) }.getOrNull()
     }
 
     /** Title-based lookup, used only when the user has not pinned a work. */
@@ -60,10 +70,7 @@ class PornhwaDbWorkResolver @Inject constructor(
         return relaxed?.firstOrNull { it.title.normalize() == needle }
     }
 
-    /** Reads an explicit PornhwaDB work id out of a manga's opaque metadata slot. */
-    private fun explicitId(sourceData: String): Long? =
-        sourceData.trim().runCatchingCancellable { toLong() }.getOrNull()?.takeIf { it > 0 }
-
+    /** Normalizes a title for matching: case, leading article and punctuation are all noise. */
     private fun String.normalize(): String = trim()
         .lowercase()
         .removePrefix("the ")

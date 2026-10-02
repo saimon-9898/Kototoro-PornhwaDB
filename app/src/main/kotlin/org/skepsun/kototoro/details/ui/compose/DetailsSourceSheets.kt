@@ -88,11 +88,8 @@ fun MetadataSourceSheet(
     onOpenResult: (TrackingSiteItem) -> Unit,
     onOpenLinkedTracking: (LinkedTrackingItemUiModel) -> Unit = {},
     onUpdateLinkedTrackingStatus: (LinkedTrackingItemUiModel, ScrobblingStatus) -> Unit = { _, _ -> },
-    /** PornhwaDB works matched by the dedicated search below, rendered as selectable chips. */
+    /** PornhwaDB works matched by [searchQuery], rendered as selectable chips. */
     pornhwaDbOptions: List<DetailsSourceOption> = emptyList(),
-    pornhwaDbQuery: String = "",
-    onPornhwaDbQueryChange: (String) -> Unit = {},
-    onPornhwaDbSearch: () -> Unit = {},
     pornhwaDbLoading: Boolean = false,
 ) {
     var pendingBindTarget by remember { mutableStateOf<TrackingSiteItem?>(null) }
@@ -130,20 +127,14 @@ fun MetadataSourceSheet(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    Text(
-                        text = stringResource(R.string.details_metadata_pornhwadb_title),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.details_metadata_pornhwadb_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // One search field for every metadata provider. PornhwaDB used to have a
+                    // second field of its own stacked above this one, which meant two bars for
+                    // one sheet and two independent queries; onSearch now queries the tracking
+                    // services and PornhwaDB together.
                     SourceSearchField(
-                        value = pornhwaDbQuery,
-                        onValueChange = onPornhwaDbQueryChange,
-                        onSearch = onPornhwaDbSearch,
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        onSearch = onSearch,
                     )
                     if (pornhwaDbLoading) {
                         Text(
@@ -151,7 +142,9 @@ fun MetadataSourceSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    } else if (pornhwaDbQuery.isNotBlank() && pornhwaDbOptions.isEmpty()) {
+                    // Gated on hasSearched because the field arrives pre-filled with the current title, so
+                        // "not blank" alone would report no results before anything was searched.
+                    } else if (hasSearched && searchQuery.isNotBlank() && pornhwaDbOptions.isEmpty()) {
                         Text(
                             text = stringResource(R.string.details_metadata_pornhwadb_empty),
                             style = MaterialTheme.typography.bodySmall,
@@ -159,6 +152,11 @@ fun MetadataSourceSheet(
                         )
                     }
                     if (pornhwaDbOptions.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.details_metadata_pornhwadb_title),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(
                                 items = pornhwaDbOptions,
@@ -249,11 +247,6 @@ fun MetadataSourceSheet(
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     }
-                    SourceSearchField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        onSearch = onSearch,
-                    )
                     searchServices
                         .filter { it !in authorizedServices }
                         .takeIf { it.isNotEmpty() }

@@ -263,7 +263,6 @@ private fun DetailsScreenContent(
     val showReviewsDialog by detailsScreenState.showReviewsDialog
     val selectedSupplementalRelationItem by detailsScreenState.selectedSupplementalRelationItem
     val showMetadataSourceDialog by detailsScreenState.showMetadataSourceDialog
-    val pornhwaDbSearchQuery by viewModel.pornhwaDbSearchQuery.collectAsState()
     val pornhwaDbSearchLoading by viewModel.pornhwaDbSearchLoading.collectAsState()
     val showReadingSourceDialog by detailsScreenState.showReadingSourceDialog
     val isModernDockCompact by detailsScreenState.isModernDockCompact
@@ -1851,12 +1850,13 @@ private fun DetailsScreenContent(
                     onSelectOption = viewModel::selectMetadataSource,
                     onRemoveOption = viewModel::removeMetadataSourceBinding,
                     onSearchQueryChange = viewModel::updateMetadataSearchQuery,
-                    onSearch = viewModel::searchMetadataBindings,
+                    onSearch = {
+                        // One search drives every metadata provider, PornhwaDB included.
+                        viewModel.searchMetadataBindings()
+                        viewModel.searchPornhwaDb(metadataSearchQuery)
+                    },
                     pornhwaDbOptions = metadataSourceOptions.filter { it.isPornhwaDb },
-                    pornhwaDbQuery = pornhwaDbSearchQuery,
                     pornhwaDbLoading = pornhwaDbSearchLoading,
-                    onPornhwaDbQueryChange = viewModel::updatePornhwaDbSearchQuery,
-                    onPornhwaDbSearch = { viewModel.searchPornhwaDb(pornhwaDbSearchQuery) },
                     onBindResult = viewModel::bindMetadataSource,
                     onOpenResult = { item ->
                         onActionClick(DetailsAction.OpenTrackingDetails(item.service, item.remoteId, item.url))

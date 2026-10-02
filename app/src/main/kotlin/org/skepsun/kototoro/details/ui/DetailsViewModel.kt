@@ -686,15 +686,8 @@ class DetailsViewModel @Inject constructor(
     /** PornhwaDB works offered in the metadata-source picker. */
     private val pornhwaDbCandidates = MutableStateFlow<List<PornhwaDbCandidate>>(emptyList())
 
-    /** Current text in the picker's PornhwaDB search field. */
-    val pornhwaDbSearchQuery = MutableStateFlow("")
-
     /** True while a PornhwaDB search is in flight, so the sheet can say so instead of looking empty. */
     val pornhwaDbSearchLoading = MutableStateFlow(false)
-
-    fun updatePornhwaDbSearchQuery(query: String) {
-        pornhwaDbSearchQuery.value = query
-    }
 
     private data class PornhwaDbCandidate(
         val workId: Long,

@@ -41,9 +41,11 @@ class PornhwaDbPinnedWorkTest {
         totalChapters = 0,
     )
 
-    private fun content(sourceData: String?) = Content(
+    // No sourceData parameter on purpose: the pin is the catalogue id, passed to resolve(), and
+    // sourceData belongs to other sources' payloads.
+    private fun content(title: String = "100% Personal") = Content(
         id = 1,
-        title = "100% Personal",
+        title = title,
         altTitles = emptySet(),
         url = "/manga/1",
         publicUrl = "https://example.test/manga/1",
@@ -54,7 +56,7 @@ class PornhwaDbPinnedWorkTest {
         state = null,
         authors = emptySet(),
         source = PornhwaDbTestSource,
-        sourceData = sourceData,
+        sourceData = null,
     )
 
     private fun indexWith(works: List<PornhwaDbWorkDetails>) = mockk<PornhwaDbIndex> {
@@ -67,7 +69,7 @@ class PornhwaDbPinnedWorkTest {
     fun `a pinned work is resolved by id`() = runTest {
         val pinned = work(596, "100% Personal")
         coEvery { catalogue.getIndex() } returns indexWith(listOf(pinned))
-        val resolved = PornhwaDbWorkResolver(catalogue).resolveSelected(content("596"))
+        val resolved = PornhwaDbWorkResolver(catalogue).resolveSelected(596)
         assertNotNull(resolved)
         assertEquals(596, resolved!!.id)
     }
@@ -75,14 +77,14 @@ class PornhwaDbPinnedWorkTest {
     @Test
     fun `no pinned work means no selection`() = runTest {
         coEvery { catalogue.getIndex() } returns indexWith(listOf(work(596, "100% Personal")))
-        assertNull(PornhwaDbWorkResolver(catalogue).resolveSelected(content(null)))
+        assertNull(PornhwaDbWorkResolver(catalogue).resolveSelected(null))
     }
 
     @Test
-    fun `a non-numeric source id is not treated as a pin`() = runTest {
+    fun `a pin that is not in the catalogue resolves to null`() = runTest {
         coEvery { catalogue.getIndex() } returns indexWith(listOf(work(596, "100% Personal")))
-        // Another source's payload must not be mistaken for a PornhwaDB work id.
-        assertNull(PornhwaDbWorkResolver(catalogue).resolveSelected(content("""{"scanlator":"TOPTOON"}""")))
+        coEvery { catalogue.loadWork(any()) } returns null
+        assertNull(PornhwaDbWorkResolver(catalogue).resolveSelected(123))
     }
 
     @Test
@@ -92,14 +94,22 @@ class PornhwaDbPinnedWorkTest {
         coEvery { catalogue.getIndex() } returns indexWith(listOf(pinned, byTitle))
         val resolver = PornhwaDbWorkResolver(catalogue)
         // resolve() prefers the pin, so the title path cannot substitute another work.
-        assertEquals(596, resolver.resolve(content("596"))?.id)
+        assertEquals(596, resolver.resolve(content(), pinnedWorkId = 596)?.id)
+    }
+
+    @Test
+    fun `a pin resolves even when the title matches nothing`() = runTest {
+        val pinned = work(596, "100% Personal")
+        coEvery { catalogue.getIndex() } returns indexWith(listOf(pinned))
+        // The reading source may title the work differently; the pin is what counts.
+        assertEquals(596, PornhwaDbWorkResolver(catalogue).resolve(content("Totally Different"), 596)?.id)
     }
 
     @Test
     fun `chapters carry the metadata payload the UI decodes`() = runTest {
         val pinned = work(596, "100% Personal")
         coEvery { catalogue.getIndex() } returns indexWith(listOf(pinned))
-        val resolved = PornhwaDbWorkResolver(catalogue).resolveSelected(content("596"))
+        val resolved = PornhwaDbWorkResolver(catalogue).resolveSelected(596)
         assertEquals(596, resolved?.id)
         // Sanity: the chapter list is what the picker reports as "chapters".
         assertEquals(0, resolved?.chapters?.size)

@@ -102,7 +102,7 @@ class PornhwaDbWorkResolverTest {
             every { search(any(), limit = any()) } returns listOf(different)
         }
         val resolver = PornhwaDbWorkResolver(catalogue)
-        assertEquals(596, resolver.resolve(content("Completely Different Name", sourceData = "596"))?.id)
+        assertEquals(596, resolver.resolve(content("Completely Different Name"), pinnedWorkId = 596)?.id)
     }
 
     @Test

@@ -78,10 +78,16 @@ class DetailsLoadUseCase @Inject constructor(
      */
     private suspend fun applyPornhwaDbMetadata(content: Content): Content =
         content.runCatchingCancellable {
+            // The pin lives in the manga's metadata-source columns, not in sourceData: the picker
+            // persists it as kind "pornhwadb" with the catalogue work id in the remote-id column.
+            val pinnedWorkId = (
+                mangaDataRepository.getMetadataSourceSelection(content.id)
+                    as? org.skepsun.kototoro.core.parser.ContentDataRepository.MetadataSourceSelection.PornhwaDb
+                )?.remoteId
             // A pinned selection always wins: the user picked this exact work in the picker.
             // Only fall back to a title match when nothing is pinned, so a wrong automatic guess
             // can never override an explicit choice.
-            val work = pornhwaDbResolver.resolveSelected(content)
+            val work = pornhwaDbResolver.resolveSelected(pinnedWorkId)
                 ?: pornhwaDbResolver.resolveByTitle(content)
                 ?: return@runCatchingCancellable this
             pornhwaDbEnrichment.enrich(this, work)

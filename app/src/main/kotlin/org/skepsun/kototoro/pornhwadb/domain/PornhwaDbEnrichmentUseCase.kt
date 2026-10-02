@@ -1,6 +1,8 @@
 package org.skepsun.kototoro.pornhwadb.domain
 
 import org.skepsun.kototoro.parsers.model.Content
+import org.skepsun.kototoro.parsers.model.ContentChapter
+import org.skepsun.kototoro.parsers.model.ContentTag
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterMetadataCodec
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails
 import javax.inject.Inject
@@ -28,16 +30,53 @@ class PornhwaDbEnrichmentUseCase @Inject constructor() {
      */
     fun enrich(content: Content, work: PornhwaDbWorkDetails?): Content {
         if (work == null) return content
-        val chapters = content.chapters ?: return content
-        if (chapters.isEmpty()) return content
+        return content.copy(
+            tags = content.tags.withPornhwaDbGenres(work),
+            chapters = content.chapters?.let { chapters -> enrichChapters(chapters, work) },
+        )
+    }
+
+    /**
+     * Merges the catalogue's genres into the content's tags.
+     *
+     * The details screen already renders [Content.tags], so adding to that set is what puts the
+     * genres on screen without a new UI block. Keys are namespaced so they cannot collide with the
+     * reading source's own tags, and existing tags are kept: PornhwaDB adds to the list, it never
+     * replaces what the source reported.
+     */
+    private fun Content.withPornhwaDbGenres(work: PornhwaDbWorkDetails): Set<ContentTag> {
+        if (work.genres.isEmpty()) return tags
+        val existingKeys = tags.mapTo(HashSet()) { it.key }
+        val added = work.genres
+            .asSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .filter { genre -> tags.none { it.title.equals(genre, ignoreCase = true) } }
+            .map { genre ->
+                ContentTag(
+                    title = genre,
+                    key = "pornhwadb:genre:${genre.lowercase().replace(' ', '-')}",
+                    source = source,
+                )
+            }
+            .filter { it.key !in existingKeys }
+            .toList()
+        return if (added.isEmpty()) tags else tags + added
+    }
+
+    /** Decorates chapters, leaving [content] untouched when there is nothing to match on. */
+    private fun enrichChapters(
+        chapters: List<ContentChapter>,
+        work: PornhwaDbWorkDetails,
+    ): List<ContentChapter> {
+        if (chapters.isEmpty()) return chapters
         // Chapter numbers are the join key; a list without them can never be matched.
-        if (chapters.none { it.number > 0f }) return content
-        val decorated = chapters.map { chapter ->
+        if (chapters.none { it.number > 0f }) return chapters
+        return chapters.map { chapter ->
             PornhwaDbChapterMetadataCodec.attach(
                 chapter,
                 PornhwaDbChapterMetadataCodec.metadataFor(chapter, work),
             )
         }
-        return content.copy(chapters = decorated)
     }
 }
