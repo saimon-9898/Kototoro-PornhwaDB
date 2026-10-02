@@ -6,6 +6,8 @@ import org.jsoup.internal.StringUtil.StringJoiner
 import org.skepsun.kototoro.core.model.getLocalizedTitle
 import org.skepsun.kototoro.list.ui.model.ListModel
 import org.skepsun.kototoro.parsers.model.ContentChapter
+import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterMetadata
+import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterMetadataCodec
 import kotlin.experimental.and
 
 data class ChapterListItem(
@@ -20,6 +22,20 @@ data class ChapterListItem(
         get() {
             if (field != null) return field
             field = buildDescription()
+            return field
+        }
+
+    /**
+     * PornhwaDB scene metadata for this chapter, or null when no metadata source is attached.
+     *
+     * Decoded on demand from the chapter's opaque `sourceData` payload rather than held on the
+     * item, so a chapter without it costs one null check.
+     */
+    var pornhwaDbMetadata: PornhwaDbChapterMetadata? = null
+        private set
+        get() {
+            if (field != null) return field
+            field = PornhwaDbChapterMetadataCodec.decode(chapter.sourceData)
             return field
         }
 

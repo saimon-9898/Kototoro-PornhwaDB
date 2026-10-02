@@ -50,6 +50,17 @@ class ContentDataRepository @Inject constructor(
             val serviceId: Int,
             val remoteId: Long,
         ) : MetadataSourceSelection
+
+        /**
+         * A work picked in PornhwaDB.
+         *
+         * Stored as kind `"pornhwadb"` with the catalogue's own work id in the existing remote-id
+         * column, so no migration is needed. PornhwaDB publishes no pages: it only decorates the
+         * chapters produced by the reading source with tags and characters.
+         */
+        data class PornhwaDb(
+            val remoteId: Long,
+        ) : MetadataSourceSelection
     }
 
     data class IgnoredTrackingSuggestion(
@@ -458,6 +469,10 @@ class ContentDataRepository @Inject constructor(
         return when (metadataSourceKind) {
             null -> null
             "base" -> MetadataSourceSelection.Base
+            "pornhwadb" -> {
+                val remoteId = metadataSourceRemoteId ?: return null
+                MetadataSourceSelection.PornhwaDb(remoteId = remoteId)
+            }
             "tracking" -> {
                 val serviceId = metadataSourceService ?: return null
                 val remoteId = metadataSourceRemoteId ?: return null
@@ -491,6 +506,7 @@ class ContentDataRepository @Inject constructor(
             null -> null
             MetadataSourceSelection.Base -> "base"
             is MetadataSourceSelection.Tracking -> "tracking"
+            is MetadataSourceSelection.PornhwaDb -> "pornhwadb"
         }
     }
 

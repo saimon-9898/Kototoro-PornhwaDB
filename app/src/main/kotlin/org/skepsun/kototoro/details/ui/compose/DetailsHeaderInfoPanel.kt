@@ -742,6 +742,10 @@ internal fun DetailsSourceOption.resolveDisplayModel(
         ?: linkedTrackingItem?.coverUrl
         ?: currentContent?.coverUrl?.takeIf { source != null && currentContent.source.name == source.name }
     val selectorTitle = when {
+        // A PornhwaDB option carries neither a source nor a tracking service, so it must not fall
+        // through to the subtitle: that would render the slug as the title and make the card
+        // indistinguishable from a reading source.
+        isPornhwaDb -> presentation.title
         trackingTitle.isNotBlank() -> trackingTitle
         sourceTitle.isNotBlank() -> sourceTitle
         !subtitle.isNullOrBlank() -> subtitle.orEmpty()

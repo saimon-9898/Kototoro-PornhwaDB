@@ -100,6 +100,42 @@ fun ChapterListCard(
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
+
+            // PornhwaDB scene metadata: the note, then the tags, then the characters. Mirrors the
+            // site's own chapter table so an episode reads the same here as it does there.
+            val metadata = item.pornhwaDbMetadata
+            if (metadata != null && !metadata.isEmpty) {
+                metadata.description?.takeIf { it.isNotBlank() }?.let { note ->
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (metadata.tags.isNotEmpty()) {
+                    Text(
+                        text = metadata.tags.joinToString(", "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (metadata.characters.isNotEmpty()) {
+                    Text(
+                        text = metadata.characters.joinToString(", ") { it.name },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
         }
 
         if (item.isBookmarked) {

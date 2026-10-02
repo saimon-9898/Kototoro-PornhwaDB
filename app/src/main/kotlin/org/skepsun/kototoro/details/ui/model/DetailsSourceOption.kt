@@ -14,4 +14,11 @@ data class DetailsSourceOption(
     val subtitle: String? = null,
     val coverUrl: String? = null,
     val isSelected: Boolean = false,
+    /**
+     * Set when this option is a PornhwaDB work rather than a reading source or a tracking site.
+     *
+     * Distinguishes it in the picker, where tracking options are identified by [trackingService]
+     * and reading sources by [source].
+     */
+    val isPornhwaDb: Boolean = false,
 )

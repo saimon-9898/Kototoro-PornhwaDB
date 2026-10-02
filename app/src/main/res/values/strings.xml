@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name" translatable="false">Kototoro</string>
+    <string name="app_name" translatable="false">Kototoro PornhwaDB</string>
     <string name="about_author" translatable="false">by skepsun</string>
     <string name="quick_access">Quick access</string>
     <string name="home">Home</string>
@@ -2132,6 +2132,10 @@
     <string name="details_entity_metadata">Metadata source</string>
     <string name="details_entity_metadata_binding">Metadata binding</string>
     <string name="details_metadata_binding_unavailable">No metadata binding</string>
+    <string name="details_metadata_pornhwadb_title">Pornhwa DB (build 83a42e8)</string>
+    <string name="details_metadata_pornhwadb_hint">Adds scene tags and characters to each episode. Requires a reading source for the pages.</string>
+    <string name="details_metadata_pornhwadb_searching">Searching Pornhwa DB…</string>
+    <string name="details_metadata_pornhwadb_empty">No matches. Try a different title.</string>
     <string name="details_reading_source">Reading Source</string>
     <string name="details_playback_source">Playback Source</string>
     <string name="details_reading_status">Reading status</string>
