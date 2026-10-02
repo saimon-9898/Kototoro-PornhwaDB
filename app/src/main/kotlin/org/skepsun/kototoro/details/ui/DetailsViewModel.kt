@@ -2925,7 +2925,7 @@ class DetailsViewModel @Inject constructor(
                     title = work.title,
                     slug = work.slug,
                     coverUrl = work.coverUrl,
-                    chapterCount = work.chapters.size,
+                    chapterCount = work.chapterCount,
                 )
             }
             // Keep a pinned work visible even when it is not in the current search results,
