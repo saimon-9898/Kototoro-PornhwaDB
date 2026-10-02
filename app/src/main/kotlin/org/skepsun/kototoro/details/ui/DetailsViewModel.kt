@@ -2905,14 +2905,18 @@ class DetailsViewModel @Inject constructor(
     fun searchPornhwaDb(query: String) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
-            pornhwaDbCandidates.value = emptyList()
+            // Clearing the box must not erase the current binding either.
+            val pinned = (selectedMetadataSource.value as? MetadataSourceSelection.PornhwaDb)
+                ?.let { selection -> pornhwaDbCandidates.value.firstOrNull { it.workId == selection.workId } }
+            pornhwaDbCandidates.value = listOfNotNull(pinned)
+            updateSourceOptions()
             return
         }
         launchJob(Dispatchers.IO) {
             val results = runCatchingCancellable {
                 pornhwaDbCatalogue.getIndex().search(trimmed, limit = PORNHWA_DB_SEARCH_LIMIT)
             }.getOrNull().orEmpty()
-            pornhwaDbCandidates.value = results.map { work ->
+            val mapped = results.map { work ->
                 PornhwaDbCandidate(
                     workId = work.id,
                     title = work.title,
@@ -2920,6 +2924,15 @@ class DetailsViewModel @Inject constructor(
                     coverUrl = work.coverUrl,
                     chapterCount = work.chapters.size,
                 )
+            }
+            // Keep a pinned work visible even when it is not in the current search results,
+            // otherwise searching would silently drop the binding from the picker.
+            val pinned = (selectedMetadataSource.value as? MetadataSourceSelection.PornhwaDb)
+                ?.let { selection -> pornhwaDbCandidates.value.firstOrNull { it.workId == selection.workId } }
+            pornhwaDbCandidates.value = if (pinned != null && mapped.none { it.workId == pinned.workId }) {
+                listOf(pinned) + mapped
+            } else {
+                mapped
             }
             updateSourceOptions()
         }
