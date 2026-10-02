@@ -834,6 +834,8 @@ class DetailsViewModel @Inject constructor(
         return when (selectedMetadataSource.safeValueOrNull() ?: MetadataSourceSelection.Base) {
             MetadataSourceSelection.Base -> currentBaseContentType()
             is MetadataSourceSelection.Tracking -> currentTrackingMetadataDetails()?.contentType ?: currentBaseContentType()
+            // PornhwaDB is a catalogue only: it never changes the content type.
+            is MetadataSourceSelection.PornhwaDb -> currentBaseContentType()
         }
     }
 
@@ -858,6 +860,13 @@ class DetailsViewModel @Inject constructor(
                     resolveTrackingLanguage(details.infoboxProperties).takeIf { it.isNotBlank() }
                         ?: details.toContentLocale()
                 }
+            }
+            // PornhwaDB carries no locale of its own; keep the reading source's.
+            is MetadataSourceSelection.PornhwaDb -> {
+                baseLoadedDetails?.toContent()?.source
+                    ?.resolveDetailsSource()
+                    ?.locale
+                    ?.takeIf { it.isNotBlank() }
             }
         }
     }
@@ -1653,7 +1662,6 @@ class DetailsViewModel @Inject constructor(
             ),
         )
         selectedMetadataSource.value = MetadataSourceSelection.PornhwaDb(workId = work.id)
-        selectedMetadataSearchService.value = null
         syncDisplayedState()
     }
 
@@ -2925,7 +2933,6 @@ class DetailsViewModel @Inject constructor(
                     return
                 }
                 selectedMetadataSource.value = nextSelection
-                selectedMetadataSearchService.value = null
                 syncDisplayedState()
                 launchJob(Dispatchers.IO) {
                     persistMetadataSourceSelectionForCurrentEntity()
