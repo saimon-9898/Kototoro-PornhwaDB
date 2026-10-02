@@ -49,6 +49,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -262,6 +263,7 @@ private fun DetailsScreenContent(
     val showReviewsDialog by detailsScreenState.showReviewsDialog
     val selectedSupplementalRelationItem by detailsScreenState.selectedSupplementalRelationItem
     val showMetadataSourceDialog by detailsScreenState.showMetadataSourceDialog
+    val pornhwaDbSearchQuery by viewModel.pornhwaDbSearchQuery.collectAsState()
     val showReadingSourceDialog by detailsScreenState.showReadingSourceDialog
     val isModernDockCompact by detailsScreenState.isModernDockCompact
     val toolbarBottomPx by detailsScreenState.toolbarBottomPx
@@ -1850,9 +1852,9 @@ private fun DetailsScreenContent(
                     onSearchQueryChange = viewModel::updateMetadataSearchQuery,
                     onSearch = viewModel::searchMetadataBindings,
                     pornhwaDbOptions = metadataSourceOptions.filter { it.isPornhwaDb },
-                    pornhwaDbQuery = viewModel.pornhwaDbSearchQuery.collectAsState().value,
+                    pornhwaDbQuery = pornhwaDbSearchQuery,
                     onPornhwaDbQueryChange = viewModel::updatePornhwaDbSearchQuery,
-                    onPornhwaDbSearch = { viewModel.searchPornhwaDb(viewModel.pornhwaDbSearchQuery.value) },
+                    onPornhwaDbSearch = { viewModel.searchPornhwaDb(pornhwaDbSearchQuery) },
                     onBindResult = viewModel::bindMetadataSource,
                     onOpenResult = { item ->
                         onActionClick(DetailsAction.OpenTrackingDetails(item.service, item.remoteId, item.url))
