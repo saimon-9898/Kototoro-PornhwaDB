@@ -1,0 +1,179 @@
+package org.skepsun.kototoro.pornhwadb.data
+
+import android.content.Context
+import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.skepsun.kototoro.core.network.ContentHttpClient
+import java.io.File
+import java.util.zip.GZIPInputStream
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Reads the PornhwaDB catalogue.
+ *
+ * The catalogue is consumed as a single public export rather than through the REST API, which needs
+ * a per-user `X-API-Key` and is rate limited to 100 requests/minute. The export needs no key, is
+ * ~1.8MB gzipped, and carries every work with its chapter ranges, tags and characters — the whole
+ * point of this metadata source. The trade-off is staleness: the index is refreshed on demand, not
+ * pushed.
+ *
+ * The decoded index is held in memory and rebuilt from the cached file on process death, so the
+ * 14MB decoded payload is paid at most once per process.
+ */
+@Singleton
+class PornhwaDbCatalogue @Inject constructor(
+    @ApplicationContext private val context: Context,
+    @ContentHttpClient private val client: OkHttpClient,
+    private val json: Json,
+) {
+
+    private val cacheFile: File
+        get() = File(context.cacheDir, CACHE_FILE_NAME)
+
+    /** Guards both the in-memory index and its first load, so concurrent callers load once. */
+    private val mutex = Mutex()
+
+    @Volatile
+    private var index: PornhwaDbIndex? = null
+
+    /** In-memory index of the catalogue, loading or downloading it on first access. */
+    suspend fun getIndex(): PornhwaDbIndex = index ?: mutex.withLock {
+        index ?: loadIndex().also { index = it }
+    }
+
+    /**
+     * Downloads a fresh export and replaces the cached one.
+     *
+     * Returns false when the download fails, leaving the previous index untouched so a refresh can
+     * never leave the feature unusable.
+     */
+    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        val downloaded = runCatching { downloadExport() }.getOrElse { e ->
+            Log.w(TAG, "refresh failed", e)
+            return@withContext false
+        }
+        mutex.withLock {
+            runCatching {
+                cacheFile.writeBytes(downloaded)
+                // Only swap the live index once the file is safely cached, so a decode failure
+                // leaves the previous, working index in place.
+                index = decode(downloaded)
+            }.onFailure { e ->
+                Log.w(TAG, "cannot cache refreshed export", e)
+            }.isSuccess
+        }
+    }
+
+    private suspend fun loadIndex(): PornhwaDbIndex = withContext(Dispatchers.IO) {
+        val cached = runCatching {
+            if (cacheFile.isFile) decode(cacheFile.readBytes()) else null
+        }.getOrNull()
+        cached ?: runCatching {
+            decode(downloadExport()).also { bytes ->
+                // Best effort: a cache failure must not break a working session.
+                runCatching { cacheFile.writeBytes(bytes) }
+            }
+        }.getOrElse { e ->
+            Log.e(TAG, "no catalogue available", e)
+            PornhwaDbIndex.EMPTY
+        }
+    }
+
+    private fun downloadExport(): ByteArray {
+        val request = Request.Builder().url(DUMP_URL).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException("pornhwadb dump request failed: HTTP ${response.code}")
+            }
+            val body = response.body ?: throw IllegalStateException("empty pornhwadb dump body")
+            // The endpoint serves `application/gzip`, and OkHttp does not decode it on its own.
+            return body.byteStream().use { input ->
+                if (response.header("Content-Encoding")?.contains("gzip", ignoreCase = true) == true) {
+                    GZIPInputStream(input).readBytes()
+                } else {
+                    input.readBytes()
+                }
+            }
+        }
+    }
+
+    private fun decode(bytes: ByteArray): PornhwaDbIndex {
+        val export = json.decodeFromString(PornhwaDbExport.serializer(), bytes.decodeToString())
+        return PornhwaDbIndex(
+            worksById = export.works.associateBy { it.id },
+            worksBySlug = export.works.associateBy { it.slug },
+            searchIndex = export.works.map { work ->
+                WorkSearchEntry(
+                    id = work.id,
+                    // Lowercased once at build time so filtering never re-normalizes 1449 titles.
+                    haystack = (listOf(work.title) + work.alternativeTitles)
+                        .joinToString(separator = "\n") { it.lowercase() },
+                )
+            },
+        )
+    }
+
+    private companion object {
+
+        const val TAG = "PornhwaDbCatalogue"
+        const val DUMP_URL = "https://pornhwadb.com/api/dumps/latest/json"
+        const val CACHE_FILE_NAME = "pornhwadb-catalogue.json.gz"
+    }
+}
+
+/** One searchable work. Kept minimal: the index must stay small enough to hold in memory. */
+internal data class WorkSearchEntry(
+    val id: Long,
+    val haystack: String,
+)
+
+/**
+ * Decoded catalogue, indexed for the three access patterns the UI needs: by id, by slug, and by
+ * free-text search.
+ */
+class PornhwaDbIndex internal constructor(
+    private val worksById: Map<Long, PornhwaDbWork>,
+    private val worksBySlug: Map<String, PornhwaDbWork>,
+    private val searchIndex: List<WorkSearchEntry>,
+) {
+
+    /** Number of works currently loaded. */
+    val size: Int get() = searchIndex.size
+
+    fun findById(id: Long): PornhwaDbWorkDetails? = worksById[id]?.toDetails()
+
+    fun findBySlug(slug: String): PornhwaDbWorkDetails? = worksBySlug[slug]?.toDetails()
+
+    /**
+     * Substring search over titles and alternative titles.
+     *
+     * Blank queries return nothing rather than the whole catalogue: callers that want a browse
+     * listing use [randomWorks] instead, which avoids a 1449-item list in the UI.
+     */
+    fun search(query: String, limit: Int = DEFAULT_SEARCH_LIMIT): List<PornhwaDbWorkDetails> {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) return emptyList()
+        return searchIndex.asSequence()
+            .filter { it.haystack.contains(needle) }
+            .take(limit)
+            .mapNotNull { worksById[it.id]?.toDetails() }
+            .toList()
+    }
+
+    /** A stable sample, used for an initial browse when the user has not typed a query. */
+    fun randomWorks(limit: Int = DEFAULT_SEARCH_LIMIT): List<PornhwaDbWorkDetails> =
+        searchIndex.take(limit).mapNotNull { worksById[it.id]?.toDetails() }
+
+    internal companion object {
+        const val DEFAULT_SEARCH_LIMIT = 60
+        val EMPTY = PornhwaDbIndex(emptyMap(), emptyMap(), emptyList())
+    }
+}
