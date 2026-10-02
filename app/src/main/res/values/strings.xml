@@ -2132,7 +2132,7 @@
     <string name="details_entity_metadata">Metadata source</string>
     <string name="details_entity_metadata_binding">Metadata binding</string>
     <string name="details_metadata_binding_unavailable">No metadata binding</string>
-    <string name="details_metadata_pornhwadb_title">Pornhwa DB</string>
+    <string name="details_metadata_pornhwadb_title">Pornhwa DB (build 83a42e8)</string>
     <string name="details_metadata_pornhwadb_hint">Adds scene tags and characters to each episode. Requires a reading source for the pages.</string>
     <string name="details_metadata_pornhwadb_searching">Searching Pornhwa DB…</string>
     <string name="details_metadata_pornhwadb_empty">No matches. Try a different title.</string>
