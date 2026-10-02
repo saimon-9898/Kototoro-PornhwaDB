@@ -40,13 +40,16 @@ jobs:
           path: app/build/reports/tests/
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        # -PfullAbi keeps every ABI so the APK installs on any device, including x86_64
+        # emulators. The default debug build is arm64-v8a only and fails to parse elsewhere.
+        run: ./gradlew assembleDebug --no-daemon --stacktrace -PfullAbi=true
 
       - name: List APK outputs
         run: find app/build/outputs/apk -name "*.apk" -type f
 
-      - name: Upload arm64-v8a APK
+      - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Kototoro-debug-arm64-v8a
-          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          name: Kototoro-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

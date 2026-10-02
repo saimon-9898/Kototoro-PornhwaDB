@@ -23,7 +23,11 @@ def requestedTaskNames = gradle.startParameter.taskNames.collect { it.toLowerCas
 def debugOnlyAbiBuild = !requestedTaskNames.isEmpty() &&
 	requestedTaskNames.any { it.contains('debug') } &&
 	requestedTaskNames.every { !it.contains('release') && !it.contains('nightly') }
-def activeAbiFilters = debugOnlyAbiBuild ? ['arm64-v8a'] : allAbiFilters
+// `-PfullAbi=true` keeps every ABI on a debug build. The arm64-only default is a download-size
+// optimisation that makes the debug APK uninstallable on x86_64 devices and emulators, where the
+// package manager fails with "there was a problem parsing the app".
+def forceAllAbis = project.hasProperty('fullAbi') && project.property('fullAbi') == 'true'
+def activeAbiFilters = (debugOnlyAbiBuild && !forceAllAbis) ? ['arm64-v8a'] : allAbiFilters
 
 android {
 	// Phase B: Compose 1.12 requires compileSdk 37; targetSdk stays 36
