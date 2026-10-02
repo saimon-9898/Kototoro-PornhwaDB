@@ -31,7 +31,7 @@ class PornhwaDbEnrichmentUseCase @Inject constructor() {
     fun enrich(content: Content, work: PornhwaDbWorkDetails?): Content {
         if (work == null) return content
         return content.copy(
-            tags = content.tags.withPornhwaDbGenres(work),
+            tags = content.withPornhwaDbGenres(work),
             chapters = content.chapters?.let { chapters -> enrichChapters(chapters, work) },
         )
     }
