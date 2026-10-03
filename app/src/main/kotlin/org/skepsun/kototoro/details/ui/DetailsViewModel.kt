@@ -1792,7 +1792,7 @@ class DetailsViewModel @Inject constructor(
     private fun mergePornhwaDbMetadata(
         base: ContentDetails?,
         work: org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails,
-    ): ContentDetails {
+    ): ContentDetails? {
         // No base means no reading source, and with no reading source there is nothing to read;
         // there is also no ContentSource to synthesise against, so there is nothing sensible to
         // display. Leave the screen empty rather than inventing a source.
