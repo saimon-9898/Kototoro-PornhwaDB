@@ -689,6 +689,16 @@ class DetailsViewModel @Inject constructor(
     /** True while a PornhwaDB search is in flight, so the sheet can say so instead of looking empty. */
     val pornhwaDbSearchLoading = MutableStateFlow(false)
 
+    /**
+     * Fully loaded PornhwaDB works, by catalogue id.
+     *
+     * The picker only ever holds a shallow summary, which has no description, genres or authors, so
+     * the details screen had nothing to display from a bound work and simply fell back to the
+     * reading source. The full record is what [mergePornhwaDbMetadata] overlays onto the content.
+     */
+    private val cachedPornhwaDbWorks =
+        LinkedHashMap<Long, org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails>()
+
     private data class PornhwaDbCandidate(
         val workId: Long,
         val title: String,
@@ -1461,6 +1471,13 @@ class DetailsViewModel @Inject constructor(
         return cachedTrackingDetails[trackingMetadataKey(selection.service, selection.remoteId)]
     }
 
+    /** The loaded PornhwaDB work for the current selection, or null when none is bound or loaded. */
+    private fun currentPornhwaDbMetadataDetails(): org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails? {
+        val selection = selectedMetadataSource.safeValueOrNull()
+            as? MetadataSourceSelection.PornhwaDb ?: return null
+        return cachedPornhwaDbWorks[selection.workId]
+    }
+
     private fun currentSupplementalTrackingDetails(): org.skepsun.kototoro.tracking.discovery.domain.TrackingSiteItemDetails? {
         currentTrackingMetadataDetails()?.let { return it }
         val origin = activeExternalOrigin as? org.skepsun.kototoro.details.ui.model.DetailsOrigin.TrackingEntity
@@ -1656,6 +1673,10 @@ class DetailsViewModel @Inject constructor(
             ),
         )
         selectedMetadataSource.value = MetadataSourceSelection.PornhwaDb(workId = work.id)
+        // Cached so syncDisplayedState has the full record to overlay. It was loaded here and thrown
+        // away, which left a restored binding with nothing to display and no way to tell that apart
+        // from an unbound title.
+        cachedPornhwaDbWorks[work.id] = work
         syncDisplayedState()
     }
 
@@ -1758,6 +1779,53 @@ class DetailsViewModel @Inject constructor(
         )
     }
 
+    /**
+     * Overlays a bound PornhwaDB work onto the reading source's content.
+     *
+     * Mirrors [mergeTrackingMetadata]: identity (id, url, publicUrl, source) and the chapter list
+     * are kept exactly as the reading source produced them, because PornhwaDB publishes no pages and
+     * the reader still has to resolve them. Only the display fields come from the catalogue.
+     *
+     * Genres arrive as [org.skepsun.kototoro.parsers.model.ContentTag] so they render wherever the
+     * details screen already shows tags.
+     */
+    private fun mergePornhwaDbMetadata(
+        base: ContentDetails?,
+        work: org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails,
+    ): ContentDetails {
+        // No base means no reading source, and with no reading source there is nothing to read;
+        // there is also no ContentSource to synthesise against, so there is nothing sensible to
+        // display. Leave the screen empty rather than inventing a source.
+        val baseContent = base?.toContent() ?: return base
+        val genreTags = work.genres
+            .asSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .map { genre ->
+                org.skepsun.kototoro.parsers.model.ContentTag(
+                    title = genre,
+                    key = "pornhwadb:genre:${genre.lowercase().replace(' ', '-')}",
+                    source = baseContent.source,
+                )
+            }
+            .toList()
+        val mergedManga = baseContent.copy(
+            title = work.title.ifBlank { baseContent.title },
+            altTitles = (baseContent.altTitles + work.alternativeTitles).toSet(),
+            coverUrl = work.coverUrl.normalizedImageUrl() ?: baseContent.coverUrl,
+            authors = (baseContent.authors + work.authors + work.artists).toSet(),
+            description = work.description?.takeIf { it.isNotBlank() } ?: baseContent.description,
+            tags = (baseContent.tags + genreTags).toSet(),
+        )
+        return ContentDetails(
+            manga = mergedManga,
+            localContent = base.local,
+            override = null,
+            description = work.description?.takeIf { it.isNotBlank() } ?: base.description,
+            isLoaded = base.isLoaded,
+        )
+    }
+
     private fun observeTrackingLinksByWork(mangaId: Long) = flowOrFallback(emptyList()) {
         db.getTrackingSiteDao().observeLinksByManga(mangaId)
     }
@@ -1802,7 +1870,12 @@ class DetailsViewModel @Inject constructor(
         val base = baseLoadedDetails
         val trackingDetails = currentTrackingMetadataDetails()
         val supplementalTrackingDetails = currentSupplementalTrackingDetails()
+        val pornhwaDbDetails = currentPornhwaDbMetadataDetails()
         mangaDetails.value = when {
+            // PornhwaDB has to be a case of its own. With only the tracking and base branches here,
+            // a bound PornhwaDB work resolved to neither, so the screen kept showing the reading
+            // source's title, summary, cover and tags and the selection looked like it did nothing.
+            pornhwaDbDetails != null -> mergePornhwaDbMetadata(base, pornhwaDbDetails)
             trackingDetails != null -> mergeTrackingMetadata(base, trackingDetails)
             base != null -> base
             else -> null
@@ -1810,7 +1883,7 @@ class DetailsViewModel @Inject constructor(
         Log.i(
             DETAILS_TRACE_TAG,
             "state.sync base=${base?.toContent().detailsTraceSummary()} displayed=${mangaDetails.value?.toContent().detailsTraceSummary()} " +
-                "tracking=${trackingDetails != null} activeMangaId=${activeMangaIdFlow.value}",
+                "tracking=${trackingDetails != null} pornhwaDb=${pornhwaDbDetails != null} activeMangaId=${activeMangaIdFlow.value}",
         )
         updateSourceOptions()
         refreshReadingSearchSources()
@@ -2945,6 +3018,12 @@ class DetailsViewModel @Inject constructor(
                 syncDisplayedState()
                 launchJob(Dispatchers.IO) {
                     persistMetadataSourceSelectionForCurrentEntity()
+                    // The picker only holds a shallow summary, so the full record has to be fetched
+                    // before the details screen has anything to overlay. Cached under the id the
+                    // selection was stored with, which is what syncDisplayedState looks up.
+                    pornhwaDbCatalogue.loadWork(option.remoteId)?.let { loaded ->
+                        cachedPornhwaDbWorks[option.remoteId] = loaded
+                    }
                     // A non-forced reload re-runs DetailsLoadUseCase, and with it the PornhwaDB
                     // enrichment, against the pin just written. force=false keeps it on the stored
                     // chapter list, so the reading source is not re-fetched and cannot be reset.
@@ -2952,6 +3031,9 @@ class DetailsViewModel @Inject constructor(
                     // user navigated away and back, which read as the feature not working.
                     refreshContextualEntityRelations()
                     doLoad(force = false)
+                    // After the reload the base content is current, so overlay onto that rather than
+                    // the stale copy syncDisplayedState would otherwise still be holding.
+                    syncDisplayedState()
                 }
             }
             option.trackingService != null && option.remoteId != null -> {
