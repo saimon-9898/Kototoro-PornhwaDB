@@ -167,6 +167,22 @@ class PornhwaDbChapterMetadataTest {
     }
 
     @Test
+    fun `refreshes stale metadata of its own kind`() {
+        // Re-resolving after a corrected pin must replace the old ranges, not keep them forever.
+        val stale = PornhwaDbChapterMetadata(
+            rangeLabel = "CH.3-5",
+            tags = listOf("Boob Fondling"),
+            characters = emptyList(),
+        )
+        val chapter = chapter(31f, sourceData = PornhwaDbChapterMetadataCodec.encode(stale))
+        val result = PornhwaDbChapterMetadataCodec.attachAll(listOf(chapter), work).single()
+        val decoded = PornhwaDbChapterMetadataCodec.decode(result.sourceData)
+        assertNotNull(decoded)
+        assertEquals("CH.31", decoded!!.rangeLabel)
+        assertEquals(listOf("Standing Sex", "Titjob"), decoded.tags)
+    }
+
+    @Test
     fun `decoding a foreign payload yields null instead of throwing`() {
         assertNull(PornhwaDbChapterMetadataCodec.decode("not json"))
         assertNull(PornhwaDbChapterMetadataCodec.decode(null))

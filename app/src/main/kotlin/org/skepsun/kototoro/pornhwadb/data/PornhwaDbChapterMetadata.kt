@@ -47,12 +47,17 @@ object PornhwaDbChapterMetadataCodec {
 
     /**
      * Returns [chapter] with PornhwaDB metadata attached, or unchanged when there is nothing to
-     * attach. Leaving an existing [ContentChapter.sourceData] alone keeps parser-owned metadata.
+     * attach. An existing [ContentChapter.sourceData] that decodes as our own payload is replaced:
+     * re-resolving after a corrected pin must refresh stale ranges, not keep them forever. Anything
+     * else in that slot belongs to the reading source's runtime (Cloudstream, TVBox) and is left
+     * alone, since its shape is opaque to us; PornhwaDB decorates, it never clobbers.
      */
     fun attach(chapter: ContentChapter, metadata: PornhwaDbChapterMetadata?): ContentChapter {
         if (metadata == null || metadata.isEmpty) return chapter
-        if (!chapter.sourceData.isNullOrBlank()) return chapter
-        return chapter.copy(sourceData = encode(metadata))
+        if (!chapter.sourceData.isNullOrBlank() && decode(chapter.sourceData) == null) return chapter
+        val encoded = encode(metadata)
+        if (chapter.sourceData == encoded) return chapter
+        return chapter.copy(sourceData = encoded)
     }
 
     /**

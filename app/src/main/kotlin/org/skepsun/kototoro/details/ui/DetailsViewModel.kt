@@ -367,6 +367,7 @@ class DetailsViewModel @Inject constructor(
     private val migrateUseCase: MigrateUseCase,
     private val dataRepository: org.skepsun.kototoro.core.parser.ContentDataRepository,
     private val pornhwaDbCatalogue: org.skepsun.kototoro.pornhwadb.data.PornhwaDbCatalogue,
+    private val pornhwaDbResolver: org.skepsun.kototoro.pornhwadb.domain.PornhwaDbWorkResolver,
     private val detailsTranslationCache: DetailsTranslationCache,
     private val db: org.skepsun.kototoro.core.db.MangaDatabase,
     private val trackingSiteCacheRepository: org.skepsun.kototoro.tracking.discovery.data.TrackingSiteCacheRepository,
@@ -1687,7 +1688,10 @@ class DetailsViewModel @Inject constructor(
             "restorePersistedMetadataSourceSelection: mangaId=$mangaId, persisted=$persisted",
         )
         when (persisted) {
-            null -> Unit
+            // Nothing was ever chosen for this manga: PornhwaDB is the system default, so an exact
+            // title match binds automatically. An explicit Base (reading source as its own metadata)
+            // or Tracking choice is left alone; only the absence of a choice triggers this.
+            null -> autoBindPornhwaDbDefault(mangaId)
             PersistedMetadataSourceSelection.Base -> {
                 if (selectedMetadataSource.value != MetadataSourceSelection.Base) {
                     selectedMetadataSource.value = MetadataSourceSelection.Base
@@ -1701,6 +1705,43 @@ class DetailsViewModel @Inject constructor(
                 restorePornhwaDbSelection(persisted)
             }
         }
+    }
+
+    /**
+     * Binds PornhwaDB automatically when nothing was ever chosen for this manga.
+     *
+     * PornhwaDB is the system default metadata provider: details, tags, genres, characters and
+     * chapter scene data all come from the catalogue, and only the readable chapters come from the
+     * reading source. So a title that matches a catalogue work exactly binds without asking, the
+     * same way opening the sheet and tapping the card would. Runs only when there is no persisted
+     * choice at all; an explicit Base or Tracking selection is never overridden. A wrong automatic
+     * guess is corrected the same way as any other: pick the right work (or Base) in the sheet.
+     */
+    private suspend fun autoBindPornhwaDbDefault(mangaId: Long) {
+        if (isTemporaryReadOnly) return
+        if (selectedMetadataSource.value !is MetadataSourceSelection.Base) return
+        val baseContent = baseLoadedDetails?.toContent() ?: return
+        val work = pornhwaDbResolver.resolveByTitle(baseContent) ?: return
+        selectedMetadataSource.value = MetadataSourceSelection.PornhwaDb(workId = work.id)
+        cachedPornhwaDbWorks[work.id] = work
+        pornhwaDbCandidates.value = listOf(
+            PornhwaDbCandidate(
+                workId = work.id,
+                title = work.title,
+                slug = work.slug,
+                coverUrl = work.coverUrl,
+                chapterCount = work.chapters.size,
+            ),
+        )
+        dataRepository.setMetadataSourceSelection(
+            mangaId = mangaId,
+            selection = selectedMetadataSource.value.toPersistedSelection(),
+        )
+        android.util.Log.i(
+            "DetailsViewModel",
+            "pornhwadb auto-bind: mangaId=$mangaId title=${baseContent.title} workId=${work.id}",
+        )
+        syncDisplayedState()
     }
 
     private fun mergeActualAndMetadataChapters(
@@ -1888,7 +1929,7 @@ class DetailsViewModel @Inject constructor(
         updateSourceOptions()
         refreshReadingSearchSources()
         maybeAutoSearchReadingSourcesForTrackingWork()
-        updateSupplementalDetailsState(supplementalTrackingDetails)
+        updateSupplementalDetailsState(supplementalTrackingDetails, pornhwaDbDetails)
         refreshResolvedPresentationState()
         refreshContextualEntityRelations()
     }
@@ -2118,10 +2159,31 @@ class DetailsViewModel @Inject constructor(
 
     private fun updateSupplementalDetailsState(
         details: org.skepsun.kototoro.tracking.discovery.domain.TrackingSiteItemDetails?,
+        pornhwaDbWork: org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails? = null,
     ) {
         supplementalMetadataProperties.value = details?.infoboxProperties.orEmpty()
         if (details == null) {
-            supplementalSections.value = emptyList()
+            // A bound PornhwaDB work still has characters worth showing even though no tracking
+            // provider is attached. They ride the existing entity-characters section, portraits
+            // included, so no new UI block is needed.
+            supplementalSections.value = pornhwaDbWork?.characters
+                .takeUnless { it.isNullOrEmpty() }
+                ?.let { characters ->
+                    listOf(
+                        EntityRelationSection(
+                            titleRes = R.string.entity_graph_section_characters,
+                            items = characters.map { character ->
+                                EntityRelationItem(
+                                    stableKey = "pornhwadb:character:${character.id}",
+                                    name = character.name,
+                                    coverUrl = character.imageUrl?.normalizedImageUrl(),
+                                    type = EntityType.CHARACTER,
+                                    subtitle = character.role?.takeIf { it.isNotBlank() },
+                                )
+                            },
+                        ),
+                    )
+                }.orEmpty()
             supplementalActions.value = emptyList()
             supplementalCommentThreads.value = emptyList()
             supplementalCommentsUrl.value = null

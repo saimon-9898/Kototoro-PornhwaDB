@@ -101,16 +101,27 @@ fun ChapterListCard(
                 )
             }
 
-            // PornhwaDB scene metadata: the note, then the tags, then the characters. Mirrors the
-            // site's own chapter table so an episode reads the same here as it does there.
+            // PornhwaDB scene metadata: the range, then the note, then the tags, then the
+            // characters. Mirrors the site's own chapter table so an episode reads the same here
+            // as it does there. Tags and characters wrap instead of ellipsizing: a scene range
+            // routinely carries half a dozen tags and several characters, and a single capped
+            // line hid most of them.
             val metadata = item.pornhwaDbMetadata
             if (metadata != null && !metadata.isEmpty) {
+                Text(
+                    text = metadata.rangeLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
                 metadata.description?.takeIf { it.isNotBlank() }?.let { note ->
                     Text(
                         text = note,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -120,7 +131,7 @@ fun ChapterListCard(
                         text = metadata.tags.joinToString(", "),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -130,7 +141,7 @@ fun ChapterListCard(
                         text = metadata.characters.joinToString(", ") { it.name },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
