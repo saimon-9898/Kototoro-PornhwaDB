@@ -132,6 +132,19 @@ class PornhwaDbCharacterAppearancesTest {
     }
 
     @Test
+    fun `falls back to the name when the id does not resolve`() {
+        // The tapped id must not be the only way in: a character page that renders "nothing
+        // found" is a dead end, while a shared name only ever adds a few extra works.
+        val works = indexOf().findCharacterAppearances(0L, "Guest")
+        assertEquals(listOf(100L, 200L), works.map { it.id })
+    }
+
+    @Test
+    fun `the name fallback is case insensitive`() {
+        assertEquals(listOf(200L), indexOf().findCharacterAppearances(0L, "host").map { it.id })
+    }
+
+    @Test
     fun `returns nothing for an empty catalogue`() {
         assertTrue(PornhwaDbIndex.EMPTY.findCharacterAppearances(1L).isEmpty())
     }

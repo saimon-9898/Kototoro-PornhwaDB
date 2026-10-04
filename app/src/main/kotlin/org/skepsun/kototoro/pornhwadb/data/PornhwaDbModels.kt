@@ -73,6 +73,10 @@ internal data class PornhwaDbCharacter(
     @SerialName("name") val name: String = "",
     @SerialName("image") val image: String? = null,
     @SerialName("role") val role: String? = null,
+    // Present only on the work-level cast, which is where the site shows a character's bio.
+    @SerialName("description") val description: String? = null,
+    @SerialName("alternativeNames") val alternativeNames: List<String> = emptyList(),
+    @SerialName("tags") val tags: List<String> = emptyList(),
 )
 
 /**

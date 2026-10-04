@@ -194,6 +194,41 @@ private fun CharacterHeader(state: CharacterUiState) {
                     )
                 }
             }
+            state.description?.takeIf { it.isNotBlank() }?.let { bio ->
+                Text(
+                    text = bio,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (state.alternativeNames.isNotEmpty()) {
+                Text(
+                    text = state.alternativeNames.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state.tags.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    state.tags.forEach { tag ->
+                        SuggestionChip(
+                            onClick = {},
+                            shape = RoundedCornerShape(8.dp),
+                            label = {
+                                Text(
+                                    text = tag,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

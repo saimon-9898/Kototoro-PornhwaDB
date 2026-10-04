@@ -43,6 +43,12 @@ data class PornhwaDbCharacterRef(
     val name: String,
     val imageUrl: String?,
     val role: String?,
+    /** Short bio from the catalogue, e.g. "Son of a renowned movie director." */
+    val description: String? = null,
+    /** Native/alternative spellings, e.g. "박문수". */
+    val alternativeNames: List<String> = emptyList(),
+    /** Appearance tags, e.g. "Short Hair", "Pink Hair". */
+    val tags: List<String> = emptyList(),
 )
 
 /**
@@ -112,6 +118,9 @@ private fun PornhwaDbCharacter.toRef() = PornhwaDbCharacterRef(
     name = name,
     imageUrl = image?.takeIf { it.isNotBlank() },
     role = role?.takeIf { it.isNotBlank() },
+    description = description?.takeIf { it.isNotBlank() },
+    alternativeNames = alternativeNames,
+    tags = tags,
 )
 
 private fun PornhwaDbChapterScene.toInfo() = PornhwaDbChapterInfo(

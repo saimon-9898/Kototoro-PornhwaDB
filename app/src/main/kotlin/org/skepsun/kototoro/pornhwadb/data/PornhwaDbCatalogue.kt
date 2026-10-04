@@ -265,19 +265,33 @@ class PornhwaDbIndex internal constructor(
     }
 
     /**
-     * Works where [characterId] appears, either in the work cast or in a chapter scene cast.
+     * Works where a character appears, either in the work cast or in a chapter scene cast.
+     *
+     * Matched on [characterId] first and on [characterName] as a fallback. Ids are global in the
+     * export (8431 cast entries, 8431 distinct ids), so the id alone is the right key, but a
+     * character page that renders "nothing found" because one intent extra failed to survive is
+     * worse than the handful of extra works a shared name can pull in: 647 of 7235 cast names are
+     * reused by a different character somewhere in the catalogue.
      *
      * ponytail: this scans the whole in-memory index on every call, which is fine for the
      * ~1450-work export consulted once per character tap. If this ever becomes a hot path, build a
      * `charactersById: Map<Long, List<PornhwaDbWork>>` at decode time and trade memory for the scan.
      */
-    fun findCharacterAppearances(characterId: Long): List<PornhwaDbWorkDetails> = worksById.values
-        .filter { work ->
-            work.characters.any { it.id == characterId } ||
-                work.chapters.any { scene -> scene.characters.any { it.id == characterId } }
-        }
-        .sortedBy { it.id }
-        .map { it.toDetails() }
+    fun findCharacterAppearances(characterId: Long, characterName: String? = null): List<PornhwaDbWorkDetails> {
+        val needle = characterName?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        return worksById.values
+            .filter { work ->
+                val cast = work.characters
+                val inCast = cast.any { it.id == characterId || (needle != null && it.name.lowercase() == needle) }
+                inCast || work.chapters.any { scene ->
+                    scene.characters.any {
+                        it.id == characterId || (needle != null && it.name.lowercase() == needle)
+                    }
+                }
+            }
+            .sortedBy { it.id }
+            .map { it.toDetails() }
+    }
 
     /** A stable sample, used for an initial browse when the user has not typed a query. */
     fun randomWorks(limit: Int = DEFAULT_SEARCH_LIMIT): List<PornhwaDbWorkDetails> =

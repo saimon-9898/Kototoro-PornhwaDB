@@ -29,6 +29,9 @@ data class CharacterUiState(
     val name: String = "",
     val portraitUrl: String? = null,
     val role: String? = null,
+    val description: String? = null,
+    val alternativeNames: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
     val appearances: List<PornhwaDbCharacterAppearance> = emptyList(),
 )
 
@@ -36,7 +39,8 @@ data class CharacterUiState(
  * Shows every work a PornhwaDB character appears in, with the chapter ranges and their scene tags.
  *
  * The catalogue has no global character table, so the name, portrait and role travel as intent
- * extras from the details screen that opened this one; the works are resolved from the index.
+ * extras from the details screen that opened this one; the works, bio and appearance tags are
+ * resolved from the index.
  */
 @HiltViewModel
 class PornhwaDbCharacterViewModel @Inject constructor(
@@ -50,20 +54,27 @@ class PornhwaDbCharacterViewModel @Inject constructor(
     private val role = savedStateHandle.get<String>(AppRouter.KEY_ROLE)
 
     val state: StateFlow<CharacterUiState> = flow {
-        val appearances = catalogue.getIndex()
-            .findCharacterAppearances(characterId)
-            .map { work ->
-                PornhwaDbCharacterAppearance(
-                    work = work,
-                    scenes = work.chapters.filter { scene -> scene.characters.any { it.id == characterId } },
-                )
-            }
+        val works = catalogue.getIndex().findCharacterAppearances(characterId, name)
+        val appearances = works.map { work ->
+            PornhwaDbCharacterAppearance(
+                work = work,
+                scenes = work.chapters.filter { scene -> scene.features(characterId, name) },
+            )
+        }
+        // The work-level cast is the only place the catalogue carries a bio and appearance tags;
+        // scene casts carry nothing but a name, so read them from there.
+        val ref = works.firstNotNullOfOrNull { work ->
+            work.characters.firstOrNull { it.id == characterId || it.name.equals(name, ignoreCase = true) }
+        }
         emit(
             CharacterUiState(
                 loading = false,
                 name = name,
                 portraitUrl = portraitUrl,
                 role = role,
+                description = ref?.description,
+                alternativeNames = ref?.alternativeNames.orEmpty(),
+                tags = ref?.tags.orEmpty(),
                 appearances = appearances,
             ),
         )
@@ -73,3 +84,7 @@ class PornhwaDbCharacterViewModel @Inject constructor(
         initialValue = CharacterUiState(name = name, portraitUrl = portraitUrl, role = role),
     )
 }
+
+/** Same match as the catalogue lookup: id first, name as the fallback. */
+private fun PornhwaDbChapterInfo.features(characterId: Long, name: String): Boolean =
+    characters.any { it.id == characterId || it.name.equals(name, ignoreCase = true) }
