@@ -66,32 +66,7 @@ class DetailsLoadUseCase @Inject constructor(
     private val imageGetter: Html.ImageGetter,
     private val networkState: NetworkState,
     private val mangaDatabase: org.skepsun.kototoro.core.db.MangaDatabase,
-    private val pornhwaDbResolver: org.skepsun.kototoro.pornhwadb.domain.PornhwaDbWorkResolver,
-    private val pornhwaDbEnrichment: org.skepsun.kototoro.pornhwadb.domain.PornhwaDbEnrichmentUseCase,
 ) {
-
-    /**
-     * Attaches PornhwaDB scene metadata to [content]'s chapters when a matching work exists.
-     *
-     * Entirely best-effort: resolution and enrichment both return the content unchanged on failure,
-     * so an offline or un-matched manga shows the plain chapter list it always did.
-     */
-    private suspend fun applyPornhwaDbMetadata(content: Content): Content =
-        content.runCatchingCancellable {
-            // The pin lives in the manga's metadata-source columns, not in sourceData: the picker
-            // persists it as kind "pornhwadb" with the catalogue work id in the remote-id column.
-            val pinnedWorkId = (
-                mangaDataRepository.getMetadataSourceSelection(content.id)
-                    as? org.skepsun.kototoro.core.parser.ContentDataRepository.MetadataSourceSelection.PornhwaDb
-                )?.remoteId
-            // A pinned selection always wins: the user picked this exact work in the picker.
-            // Only fall back to a title match when nothing is pinned, so a wrong automatic guess
-            // can never override an explicit choice.
-            val work = pornhwaDbResolver.resolveSelected(pinnedWorkId)
-                ?: pornhwaDbResolver.resolveByTitle(content)
-                ?: return@runCatchingCancellable this
-            pornhwaDbEnrichment.enrich(this, work)
-        }.getOrElse { content }
 
     operator fun invoke(intent: ContentIntent, force: Boolean): Flow<ContentDetails> = flow {
         val intentManga = requireNotNull(mangaDataRepository.resolveIntent(intent, withChapters = true)) {
@@ -365,14 +340,11 @@ class DetailsLoadUseCase @Inject constructor(
         } else {
             expanded.withFirstPageCoverFallback(repository)
         }
-        // PornhwaDB decorates chapters only; it never replaces them, so this runs after the
-        // reading source has produced the real list.
-        val enriched = applyPornhwaDbMetadata(resolved)
         android.util.Log.d(
             "DetailsLoadUseCase",
-            "getDetails: returning manga with ${enriched.chapters?.size ?: 0} chapters after post-processing, totalCost=${SystemClock.elapsedRealtime() - start}ms",
+            "getDetails: returning manga with ${resolved.chapters?.size ?: 0} chapters after post-processing, totalCost=${SystemClock.elapsedRealtime() - start}ms",
         )
-        enriched
+        resolved
     }.recoverNotNull { e ->
         if (e is NotFoundException) {
             recoverUseCase(seed)

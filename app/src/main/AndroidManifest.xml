@@ -221,6 +221,9 @@
 			android:name="org.skepsun.kototoro.details.ui.related.RelatedContentActivity"
 			android:label="@string/related_manga" />
 		<activity
+			android:name="org.skepsun.kototoro.pornhwadb.ui.PornhwaDbCharacterActivity"
+			android:label="@string/entity_graph_type_character" />
+		<activity
 			android:name="org.skepsun.kototoro.core.ui.dialog.ErrorDetailsActivity"
 			android:excludeFromRecents="true"
 			android:label="@string/error_details" />

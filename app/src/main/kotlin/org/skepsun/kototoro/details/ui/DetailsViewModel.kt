@@ -1864,6 +1864,7 @@ class DetailsViewModel @Inject constructor(
             override = null,
             description = work.description?.takeIf { it.isNotBlank() } ?: base.description,
             isLoaded = base.isLoaded,
+            pornhwaDbChapters = work.chapters,
         )
     }
 
@@ -2179,6 +2180,9 @@ class DetailsViewModel @Inject constructor(
                                     coverUrl = character.imageUrl?.normalizedImageUrl(),
                                     type = EntityType.CHARACTER,
                                     subtitle = character.role?.takeIf { it.isNotBlank() },
+                                    // No tracking service behind these, so this id is what routes
+                                    // the tap to the character's appearances page.
+                                    characterId = character.id,
                                 )
                             },
                         ),

@@ -111,6 +111,7 @@ import org.skepsun.kototoro.parsers.model.SortOrder
 import org.skepsun.kototoro.parsers.util.ellipsize
 import org.skepsun.kototoro.parsers.util.isNullOrEmpty
 import org.skepsun.kototoro.parsers.util.mapToArray
+import org.skepsun.kototoro.pornhwadb.ui.PornhwaDbCharacterActivity
 import org.skepsun.kototoro.reader.novel.NovelReaderActivity
 import org.skepsun.kototoro.space.ui.ImmersiveSpaceSwitcherTransition
 import org.skepsun.kototoro.space.ui.EXTRA_IMMERSIVE_SESSION_SPACE_ID
@@ -328,6 +329,28 @@ class AppRouter(
 
     fun openTrackingSiteRawDetails(service: ScrobblerService, remoteId: Long, url: String? = null) {
         startActivity(detailsIntent(contextOrNull() ?: return, DetailsOrigin.TrackingItem(service.id.toString(), remoteId, url)))
+    }
+
+    /**
+     * Opens the PornhwaDB appearances page for one character.
+     *
+     * The catalogue has no global character table, so the display name, portrait and role travel
+     * with the intent and the works are resolved from the index by the target view model.
+     */
+    fun openPornhwaDbCharacter(
+        context: Context,
+        characterId: Long,
+        name: String,
+        coverUrl: String?,
+        role: String? = null,
+    ) {
+        startActivity(
+            Intent(context, PornhwaDbCharacterActivity::class.java)
+                .putExtra(KEY_ID, characterId)
+                .putExtra(KEY_TITLE, name)
+                .putExtra(KEY_IMAGE_PATH, coverUrl)
+                .putExtra(KEY_ROLE, role),
+        )
     }
 
     fun openTrackingDiscover(service: ScrobblerService, forceLoad: Boolean = false) {
@@ -1617,6 +1640,7 @@ class AppRouter(
         const val KEY_ADVANCED_AUTHOR = "advanced_author"
         const val KEY_REMOTE_ID = "remote_id"
         const val KEY_READER_MODE = "reader_mode"
+        const val KEY_ROLE = "role"
         const val KEY_SORT_ORDER = "sort_order"
         const val KEY_SOURCE = "source"
         const val KEY_SOURCE_TITLE = "source_title"

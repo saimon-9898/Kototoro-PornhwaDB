@@ -107,7 +107,7 @@ fun ChapterListCard(
             // routinely carries half a dozen tags and several characters, and a single capped
             // line hid most of them.
             val metadata = item.pornhwaDbMetadata
-            if (metadata != null && !metadata.isEmpty) {
+            if (metadata != null) {
                 Text(
                     text = metadata.rangeLabel,
                     style = MaterialTheme.typography.labelMedium,

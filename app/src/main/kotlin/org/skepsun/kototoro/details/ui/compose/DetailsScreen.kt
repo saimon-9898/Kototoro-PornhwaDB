@@ -881,7 +881,18 @@ private fun DetailsScreenContent(
         val entityType = item.type
         val service = item.trackingService
         val remoteId = item.remoteId
+        val characterId = item.characterId
         when {
+            // PornhwaDB characters carry no tracking service and no url, so they used to fall
+            // through every branch below and the tap did nothing at all. Check them first: their
+            // appearances page is local catalogue data, not a tracking lookup.
+            characterId != null -> appRouter.openPornhwaDbCharacter(
+                context = context,
+                characterId = characterId,
+                name = item.name,
+                coverUrl = item.coverUrl,
+                role = item.subtitle,
+            )
             entityType != null &&
                 entityType != org.skepsun.kototoro.tracking.discovery.domain.EntityType.WORK &&
                 service != null &&

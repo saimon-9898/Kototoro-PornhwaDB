@@ -7,6 +7,7 @@ import org.skepsun.kototoro.details.ui.model.ChapterListItem.Companion.FLAG_GRID
 import org.skepsun.kototoro.details.ui.model.ChapterListItem.Companion.FLAG_NEW
 import org.skepsun.kototoro.details.ui.model.ChapterListItem.Companion.FLAG_UNREAD
 import org.skepsun.kototoro.parsers.model.ContentChapter
+import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterInfo
 import kotlin.experimental.or
 
 fun ContentChapter.toListItem(
@@ -16,6 +17,7 @@ fun ContentChapter.toListItem(
     isDownloaded: Boolean,
     isBookmarked: Boolean,
     isGrid: Boolean,
+    pornhwaDbMetadata: PornhwaDbChapterInfo? = null,
 ): ChapterListItem {
     var flags: Byte = 0
     if (isCurrent) flags = flags or FLAG_CURRENT
@@ -27,5 +29,6 @@ fun ContentChapter.toListItem(
     return ChapterListItem(
         chapter = this,
         flags = flags,
+        pornhwaDbMetadata = pornhwaDbMetadata,
     )
 }

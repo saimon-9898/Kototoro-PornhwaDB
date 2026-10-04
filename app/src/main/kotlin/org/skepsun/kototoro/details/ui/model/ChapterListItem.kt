@@ -6,13 +6,18 @@ import org.jsoup.internal.StringUtil.StringJoiner
 import org.skepsun.kototoro.core.model.getLocalizedTitle
 import org.skepsun.kototoro.list.ui.model.ListModel
 import org.skepsun.kototoro.parsers.model.ContentChapter
-import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterMetadata
-import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterMetadataCodec
+import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterInfo
 import kotlin.experimental.and
 
 data class ChapterListItem(
     val chapter: ContentChapter,
     val flags: Byte,
+    /**
+     * PornhwaDB scene range covering this chapter, or null when no work is bound or the catalogue
+     * does not describe this chapter. Resolved from the bound work when the list is built, so it
+     * survives the local/remote chapter merge that a `sourceData` payload could not.
+     */
+    val pornhwaDbMetadata: PornhwaDbChapterInfo? = null,
 ) : ListModel {
 
     private var cachedTitle: String? = null
@@ -22,20 +27,6 @@ data class ChapterListItem(
         get() {
             if (field != null) return field
             field = buildDescription()
-            return field
-        }
-
-    /**
-     * PornhwaDB scene metadata for this chapter, or null when no metadata source is attached.
-     *
-     * Decoded on demand from the chapter's opaque `sourceData` payload rather than held on the
-     * item, so a chapter without it costs one null check.
-     */
-    var pornhwaDbMetadata: PornhwaDbChapterMetadata? = null
-        private set
-        get() {
-            if (field != null) return field
-            field = PornhwaDbChapterMetadataCodec.decode(chapter.sourceData)
             return field
         }
 

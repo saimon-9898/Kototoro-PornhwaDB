@@ -17,7 +17,6 @@ import org.skepsun.kototoro.core.model.TestContentSource
 import org.skepsun.kototoro.core.nav.ContentIntent
 import org.skepsun.kototoro.core.os.NetworkState
 import org.skepsun.kototoro.core.parser.ContentDataRepository
-import org.skepsun.kototoro.pornhwadb.domain.PornhwaDbEnrichmentUseCase
 import org.skepsun.kototoro.core.parser.ContentRepository
 import org.skepsun.kototoro.core.parser.ParserContentRepository
 import org.skepsun.kototoro.core.db.MangaDatabase
@@ -46,8 +45,6 @@ class DetailsLoadUseCaseTest {
 		imageGetter = mockk<Html.ImageGetter>(relaxed = true),
 		networkState = networkState,
 		mangaDatabase = database,
-		pornhwaDbResolver = mockk(relaxed = true),
-		pornhwaDbEnrichment = mockk(relaxed = true),
 	)
 
 	@Test

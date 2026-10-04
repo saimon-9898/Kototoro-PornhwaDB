@@ -12,6 +12,7 @@ import org.skepsun.kototoro.local.epub.ChapterMetadata
 import org.skepsun.kototoro.local.epub.ChapterType
 import org.skepsun.kototoro.parsers.model.ContentChapter
 import org.skepsun.kototoro.parsers.util.mapToSet
+import org.skepsun.kototoro.pornhwadb.data.findForChapter
 import org.skepsun.kototoro.core.model.isLocal
 import org.skepsun.kototoro.reader.ui.FULLY_READ_CHAPTER_ID
 
@@ -114,6 +115,7 @@ fun ContentDetails.mapChapters(
                 isDownloaded = local != null && local.url.isLocalChapterUrl(),
                 isBookmarked = chapter.id in bookmarked || finalChapter.id in bookmarked,
                 isGrid = isGrid,
+                pornhwaDbMetadata = pornhwaDbChapters.findForChapter(chapter.number),
             )
         }
     }
@@ -126,6 +128,7 @@ fun ContentDetails.mapChapters(
                 isDownloaded = chapter.source.isLocal || chapter.url.isLocalChapterUrl(),
                 isBookmarked = chapter.id in bookmarked,
                 isGrid = isGrid,
+                pornhwaDbMetadata = pornhwaDbChapters.findForChapter(chapter.number),
             )
         }
     }

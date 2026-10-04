@@ -12,6 +12,7 @@ import org.skepsun.kototoro.parsers.model.ContentChapter
 import org.skepsun.kototoro.parsers.model.ContentState
 import org.skepsun.kototoro.parsers.util.ifNullOrEmpty
 import org.skepsun.kototoro.parsers.util.nullIfEmpty
+import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterInfo
 import org.skepsun.kototoro.reader.data.filterChapters
 import java.util.Locale
 
@@ -21,6 +22,17 @@ data class ContentDetails(
     private val override: ContentOverride?,
     val description: CharSequence?,
     val isLoaded: Boolean,
+    /**
+     * Scene ranges of the bound PornhwaDB work, matched against chapter numbers when the chapter
+     * list is built.
+     *
+     * These deliberately live here rather than on [ContentChapter.sourceData]: that slot is owned by
+     * the reading source (Cloudstream encodes its episode metadata there and needs it back to
+     * resolve a stream) and by Room's local copy of each chapter, which wins over the freshly
+     * fetched row during the merge. Anything written into it is therefore dropped for exactly the
+     * chapters a reader cares about.
+     */
+    val pornhwaDbChapters: List<PornhwaDbChapterInfo> = emptyList(),
 ) {
 
     constructor(manga: Content) : this(

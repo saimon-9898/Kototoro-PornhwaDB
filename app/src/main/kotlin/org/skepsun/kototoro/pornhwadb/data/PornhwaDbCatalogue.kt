@@ -264,6 +264,21 @@ class PornhwaDbIndex internal constructor(
             .toList()
     }
 
+    /**
+     * Works where [characterId] appears, either in the work cast or in a chapter scene cast.
+     *
+     * ponytail: this scans the whole in-memory index on every call, which is fine for the
+     * ~1450-work export consulted once per character tap. If this ever becomes a hot path, build a
+     * `charactersById: Map<Long, List<PornhwaDbWork>>` at decode time and trade memory for the scan.
+     */
+    fun findCharacterAppearances(characterId: Long): List<PornhwaDbWorkDetails> = worksById.values
+        .filter { work ->
+            work.characters.any { it.id == characterId } ||
+                work.chapters.any { scene -> scene.characters.any { it.id == characterId } }
+        }
+        .sortedBy { it.id }
+        .map { it.toDetails() }
+
     /** A stable sample, used for an initial browse when the user has not typed a query. */
     fun randomWorks(limit: Int = DEFAULT_SEARCH_LIMIT): List<PornhwaDbWorkDetails> =
         searchIndex.take(limit).mapNotNull { worksById[it.id]?.toDetails() }

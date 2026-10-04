@@ -21,4 +21,9 @@ data class EntityRelationItem(
     val trackingService: ScrobblerService? = null,
     val remoteId: Long? = null,
     val url: String? = null,
+    /**
+     * PornhwaDB character id, set only for items backed by the local catalogue rather than a
+     * tracking provider. Drives the appearances screen when [trackingService] is null.
+     */
+    val characterId: Long? = null,
 )
