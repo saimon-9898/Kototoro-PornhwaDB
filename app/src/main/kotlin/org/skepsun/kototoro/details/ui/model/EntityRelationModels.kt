@@ -10,6 +10,18 @@ data class EntityRelationSection(
     val items: List<EntityRelationItem>,
 )
 
+/**
+ * The reading-source context a relation item was rendered from.
+ *
+ * Catalogue ids alone cannot open pages: this carries enough of the originating manga to resolve
+ * the same readable chapter the details screen would open.
+ */
+data class PornhwaDbReadingTarget(
+    val mangaId: Long,
+    val workId: Long,
+    val branch: String?,
+)
+
 data class EntityRelationItem(
     val stableKey: String,
     val name: String,

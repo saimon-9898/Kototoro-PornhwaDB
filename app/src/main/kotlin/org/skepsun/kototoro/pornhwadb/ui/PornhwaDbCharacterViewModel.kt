@@ -9,9 +9,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import org.skepsun.kototoro.core.nav.AppRouter
+import org.skepsun.kototoro.core.parser.ContentDataRepository
+import org.skepsun.kototoro.parsers.model.Content
+import org.skepsun.kototoro.parsers.util.runCatchingCancellable
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbCatalogue
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterInfo
 import org.skepsun.kototoro.pornhwadb.data.PornhwaDbWorkDetails
+import org.skepsun.kototoro.pornhwadb.domain.readableSceneChapters
 import javax.inject.Inject
 
 /**
@@ -22,6 +26,8 @@ import javax.inject.Inject
 data class PornhwaDbCharacterAppearance(
     val work: PornhwaDbWorkDetails,
     val scenes: List<PornhwaDbChapterInfo>,
+    /** Scene id to readable source chapter id, present only for the originating work's matches. */
+    val readableSceneChapters: Map<Long, Long> = emptyMap(),
 )
 
 data class CharacterUiState(
@@ -32,6 +38,7 @@ data class CharacterUiState(
     val description: String? = null,
     val alternativeNames: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
+    val sourceManga: Content? = null,
     val appearances: List<PornhwaDbCharacterAppearance> = emptyList(),
 )
 
@@ -46,19 +53,31 @@ data class CharacterUiState(
 class PornhwaDbCharacterViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val catalogue: PornhwaDbCatalogue,
+    private val contentRepository: ContentDataRepository,
 ) : ViewModel() {
 
     private val characterId = savedStateHandle.get<Long>(AppRouter.KEY_ID) ?: 0L
     private val name = savedStateHandle.get<String>(AppRouter.KEY_TITLE).orEmpty()
     private val portraitUrl = savedStateHandle.get<String>(AppRouter.KEY_IMAGE_PATH)
     private val role = savedStateHandle.get<String>(AppRouter.KEY_ROLE)
+    private val sourceMangaId = savedStateHandle.get<Long>(AppRouter.KEY_SOURCE_MANGA_ID) ?: 0L
+    private val sourceWorkId = savedStateHandle.get<Long>(AppRouter.KEY_SOURCE_WORK_ID) ?: 0L
+    private val sourceBranch = savedStateHandle.get<String>(AppRouter.KEY_SOURCE_BRANCH)
 
     val state: StateFlow<CharacterUiState> = flow {
         val works = catalogue.getIndex().findCharacterAppearances(characterId, name)
+        val sourceManga = if (sourceMangaId > 0L) {
+            runCatchingCancellable {
+                contentRepository.findContentById(sourceMangaId, withChapters = true)
+            }.getOrNull()
+        } else {
+            null
+        }
         val appearances = works.map { work ->
             PornhwaDbCharacterAppearance(
                 work = work,
                 scenes = work.chapters.filter { scene -> scene.features(characterId, name) },
+                readableSceneChapters = work.readableSceneChapters(sourceManga, sourceBranch, sourceWorkId),
             )
         }
         // The work-level cast is the only place the catalogue carries a bio and appearance tags;
@@ -75,6 +94,7 @@ class PornhwaDbCharacterViewModel @Inject constructor(
                 description = ref?.description,
                 alternativeNames = ref?.alternativeNames.orEmpty(),
                 tags = ref?.tags.orEmpty(),
+                sourceManga = sourceManga,
                 appearances = appearances,
             ),
         )

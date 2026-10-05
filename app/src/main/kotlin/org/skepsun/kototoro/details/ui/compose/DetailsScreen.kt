@@ -882,6 +882,7 @@ private fun DetailsScreenContent(
         val service = item.trackingService
         val remoteId = item.remoteId
         val characterId = item.characterId
+        val readingTarget = viewModel.pornhwaDbReadingTarget()
         when {
             // PornhwaDB characters carry no tracking service and no url, so they used to fall
             // through every branch below and the tap did nothing at all. Check them first: their
@@ -892,6 +893,9 @@ private fun DetailsScreenContent(
                 name = item.name,
                 coverUrl = item.coverUrl,
                 role = item.subtitle,
+                sourceMangaId = readingTarget?.mangaId,
+                sourceWorkId = readingTarget?.workId,
+                sourceBranch = readingTarget?.branch,
             )
             entityType != null &&
                 entityType != org.skepsun.kototoro.tracking.discovery.domain.EntityType.WORK &&

@@ -1479,6 +1479,23 @@ class DetailsViewModel @Inject constructor(
         return cachedPornhwaDbWorks[selection.workId]
     }
 
+    /**
+     * Reading-source context for a PornhwaDB tap.
+     *
+     * The catalogue row identifies a scene, but only the originating manga identifies its pages.
+     * Returning null keeps the tap on metadata alone instead of opening an unrelated chapter.
+     */
+    fun pornhwaDbReadingTarget(): org.skepsun.kototoro.details.ui.model.PornhwaDbReadingTarget? {
+        val workId = (selectedMetadataSource.safeValueOrNull() as? MetadataSourceSelection.PornhwaDb)?.workId
+            ?: return null
+        val mangaId = mangaId.takeIf { it != 0L } ?: return null
+        return org.skepsun.kototoro.details.ui.model.PornhwaDbReadingTarget(
+            mangaId = mangaId,
+            workId = workId,
+            branch = selectedBranchValue,
+        )
+    }
+
     private fun currentSupplementalTrackingDetails(): org.skepsun.kototoro.tracking.discovery.domain.TrackingSiteItemDetails? {
         currentTrackingMetadataDetails()?.let { return it }
         val origin = activeExternalOrigin as? org.skepsun.kototoro.details.ui.model.DetailsOrigin.TrackingEntity

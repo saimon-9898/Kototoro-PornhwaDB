@@ -343,14 +343,19 @@ class AppRouter(
         name: String,
         coverUrl: String?,
         role: String? = null,
+        sourceMangaId: Long? = null,
+        sourceWorkId: Long? = null,
+        sourceBranch: String? = null,
     ) {
-        startActivity(
-            Intent(context, PornhwaDbCharacterActivity::class.java)
-                .putExtra(KEY_ID, characterId)
-                .putExtra(KEY_TITLE, name)
-                .putExtra(KEY_IMAGE_PATH, coverUrl)
-                .putExtra(KEY_ROLE, role),
-        )
+        val intent = Intent(context, PornhwaDbCharacterActivity::class.java)
+            .putExtra(KEY_ID, characterId)
+            .putExtra(KEY_TITLE, name)
+            .putExtra(KEY_IMAGE_PATH, coverUrl)
+            .putExtra(KEY_ROLE, role)
+        sourceMangaId?.let { intent.putExtra(KEY_SOURCE_MANGA_ID, it) }
+        sourceWorkId?.let { intent.putExtra(KEY_SOURCE_WORK_ID, it) }
+        sourceBranch?.let { intent.putExtra(KEY_SOURCE_BRANCH, it) }
+        startActivity(intent)
     }
 
     fun openTrackingDiscover(service: ScrobblerService, forceLoad: Boolean = false) {
@@ -1643,7 +1648,10 @@ class AppRouter(
         const val KEY_ROLE = "role"
         const val KEY_SORT_ORDER = "sort_order"
         const val KEY_SOURCE = "source"
+        const val KEY_SOURCE_BRANCH = "source_branch"
+        const val KEY_SOURCE_MANGA_ID = "source_manga_id"
         const val KEY_SOURCE_TITLE = "source_title"
+        const val KEY_SOURCE_WORK_ID = "source_work_id"
         const val KEY_SOURCE_TYPES = "source_types"
         const val KEY_CONTENT_KINDS = "content_kinds"
         const val KEY_HIDE_EMPTY = "hide_empty"

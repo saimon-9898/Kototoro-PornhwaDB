@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,10 +47,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dagger.hilt.android.AndroidEntryPoint
 import org.skepsun.kototoro.R
+import org.skepsun.kototoro.core.nav.AppRouter
+import org.skepsun.kototoro.core.nav.ReaderIntent
 import org.skepsun.kototoro.core.ui.BaseComposeActivity
 import org.skepsun.kototoro.core.ui.compose.AppLayoutTokens
 import org.skepsun.kototoro.core.ui.compose.rememberSafePainter
 import org.skepsun.kototoro.core.util.ext.takeIfUsableImageUri
+import org.skepsun.kototoro.reader.ui.ReaderState
 
 @AndroidEntryPoint
 class PornhwaDbCharacterActivity : BaseComposeActivity() {
@@ -60,14 +64,32 @@ class PornhwaDbCharacterActivity : BaseComposeActivity() {
         super.onCreate(savedInstanceState)
         setComposeContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
-            CharacterScreen(state = state, onBack = ::finishAfterTransition)
+            val router = remember { AppRouter(this@PornhwaDbCharacterActivity) }
+            CharacterScreen(
+                state = state,
+                onBack = ::finishAfterTransition,
+                onReadScene = { chapterId ->
+                    state.sourceManga?.let { manga ->
+                        router.openReader(
+                            ReaderIntent.Builder(this@PornhwaDbCharacterActivity)
+                                .manga(manga)
+                                .state(ReaderState(chapterId, 0, 0))
+                                .build(),
+                        )
+                    }
+                },
+            )
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun CharacterScreen(state: CharacterUiState, onBack: () -> Unit) {
+private fun CharacterScreen(
+    state: CharacterUiState,
+    onBack: () -> Unit,
+    onReadScene: (Long) -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -133,7 +155,7 @@ private fun CharacterScreen(state: CharacterUiState, onBack: () -> Unit) {
                 item(key = "header") { CharacterHeader(state) }
                 item(key = "works") { WorksSectionHeader(state.appearances.size) }
                 items(items = state.appearances, key = { it.work.id }) { appearance ->
-                    CharacterAppearanceCard(appearance)
+                    CharacterAppearanceCard(appearance = appearance, onReadScene = onReadScene)
                 }
             }
         }
@@ -261,7 +283,10 @@ private fun WorksSectionHeader(count: Int) {
 }
 
 @Composable
-private fun CharacterAppearanceCard(appearance: PornhwaDbCharacterAppearance) {
+private fun CharacterAppearanceCard(
+    appearance: PornhwaDbCharacterAppearance,
+    onReadScene: (Long) -> Unit,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -309,7 +334,11 @@ private fun CharacterAppearanceCard(appearance: PornhwaDbCharacterAppearance) {
                 )
             }
             appearance.scenes.forEach { scene ->
-                SceneRow(scene)
+                val chapterId = appearance.readableSceneChapters[scene.id]
+                SceneRow(
+                    scene = scene,
+                    onRead = chapterId?.let { id -> { onReadScene(id) } },
+                )
             }
         }
     }
@@ -317,7 +346,10 @@ private fun CharacterAppearanceCard(appearance: PornhwaDbCharacterAppearance) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SceneRow(scene: org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterInfo) {
+private fun SceneRow(
+    scene: org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapterInfo,
+    onRead: (() -> Unit)?,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -331,7 +363,13 @@ private fun SceneRow(scene: org.skepsun.kototoro.pornhwadb.data.PornhwaDbChapter
                 text = scene.rangeLabel,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
             )
+            if (onRead != null) {
+                TextButton(onClick = onRead) {
+                    Text(text = stringResource(R.string.read))
+                }
+            }
             scene.description?.takeIf { it.isNotBlank() }?.let { description ->
                 Text(
                     text = description,
