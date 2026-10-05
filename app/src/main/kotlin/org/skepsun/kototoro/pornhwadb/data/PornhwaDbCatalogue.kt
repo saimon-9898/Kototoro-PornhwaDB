@@ -12,11 +12,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.skepsun.kototoro.core.network.ContentHttpClient
 import org.skepsun.kototoro.core.prefs.AppSettings
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.URLEncoder
-import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 
 /**
  * Reads the PornhwaDB catalogue.
@@ -56,7 +58,13 @@ class PornhwaDbCatalogue @Inject constructor(
 
     /** In-memory index of the catalogue, loading or downloading it on first access. */
     suspend fun getIndex(): PornhwaDbIndex = index ?: mutex.withLock {
-        index ?: loadIndex().also { index = it }
+        index ?: loadIndex().also { loaded ->
+            // Do not memoize an empty index: the next caller should retry the download instead of
+            // inheriting one transient failure for the rest of the process.
+            if (loaded.size > 0) {
+                index = loaded
+            }
+        }
     }
 
     /**
@@ -104,14 +112,7 @@ class PornhwaDbCatalogue @Inject constructor(
                 throw IllegalStateException("pornhwadb dump request failed: HTTP ${response.code}")
             }
             val body = response.body ?: throw IllegalStateException("empty pornhwadb dump body")
-            // The endpoint serves `application/gzip`, and OkHttp does not decode it on its own.
-            return body.byteStream().use { input ->
-                if (response.header("Content-Encoding")?.contains("gzip", ignoreCase = true) == true) {
-                    GZIPInputStream(input).readBytes()
-                } else {
-                    input.readBytes()
-                }
-            }
+            return extractJsonExport(body.byteStream().use { it.readBytes() })
         }
     }
 
@@ -224,6 +225,34 @@ class PornhwaDbCatalogue @Inject constructor(
         const val API_KEY_HEADER = "X-API-Key"
     }
 }
+
+/**
+ * Extracts the catalogue JSON from the published download.
+ *
+ * The endpoint currently serves a gzipped tar archive rather than bare JSON, while OkHttp only
+ * auto-decompresses a `Content-Encoding: gzip` response. Handle both shapes here so the cached
+ * index never goes empty merely because of the archive wrapper.
+ */
+internal fun extractJsonExport(download: ByteArray): ByteArray {
+    val payload = if (isGzipDownload(download)) {
+        GzipCompressorInputStream(ByteArrayInputStream(download)).use { it.readBytes() }
+    } else {
+        download
+    }
+    TarArchiveInputStream(ByteArrayInputStream(payload)).use { archive ->
+        var entry = archive.nextEntry
+        while (entry != null) {
+            if (!entry.isDirectory && entry.name.endsWith(".json", ignoreCase = true)) {
+                return archive.readBytes()
+            }
+            entry = archive.nextEntry
+        }
+    }
+    return payload
+}
+
+private fun isGzipDownload(bytes: ByteArray): Boolean =
+    bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
 
 /** One searchable work. Kept minimal: the index must stay small enough to hold in memory. */
 internal data class WorkSearchEntry(
