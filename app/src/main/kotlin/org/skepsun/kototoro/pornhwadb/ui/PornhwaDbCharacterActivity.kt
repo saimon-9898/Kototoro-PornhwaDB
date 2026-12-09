@@ -3,6 +3,7 @@ package org.skepsun.kototoro.pornhwadb.ui
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +18,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,15 +40,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dagger.hilt.android.AndroidEntryPoint
@@ -91,6 +101,34 @@ private fun CharacterScreen(
     onBack: () -> Unit,
     onReadScene: (Long) -> Unit,
 ) {
+    // Every image the catalogue knows for this character: her portrait first, then the
+    // covers of the works she appears in. Shown as a gallery and opened full screen.
+    val galleryImages = remember(state.portraitUrl, state.appearances) {
+        buildList {
+            state.portraitUrl?.takeIfUsableImageUri()?.let { add(it) }
+            state.appearances.forEach { appearance ->
+                appearance.work.coverUrl?.takeIfUsableImageUri()?.let { if (it !in this) add(it) }
+            }
+        }
+    }
+    var galleryIndex by remember { mutableStateOf<Int?>(null) }
+
+    // Built-in filter: any character or scene tag narrows the appearance list.
+    val filterTags = remember(state) {
+        (state.tags + state.appearances.flatMap { appearance -> appearance.scenes.flatMap { it.tags } })
+            .distinct()
+            .sorted()
+    }
+    var selectedTags by remember { mutableStateOf(emptyList<String>()) }
+    val visibleAppearances = if (selectedTags.isEmpty()) {
+        state.appearances
+    } else {
+        state.appearances.mapNotNull { appearance ->
+            val scenes = appearance.scenes.filter { scene -> scene.tags.any(selectedTags::contains) }
+            if (scenes.isEmpty()) null else appearance.copy(scenes = scenes)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -153,10 +191,167 @@ private fun CharacterScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item(key = "header") { CharacterHeader(state) }
-                item(key = "works") { WorksSectionHeader(state.appearances.size) }
-                items(items = state.appearances, key = { it.work.id }) { appearance ->
+                item(key = "header") {
+                    CharacterHeader(
+                        state = state,
+                        onPortraitClick = if (galleryImages.isNotEmpty()) {
+                            { galleryIndex = 0 }
+                        } else {
+                            null
+                        },
+                    )
+                }
+                if (galleryImages.isNotEmpty()) {
+                    item(key = "gallery") {
+                        GallerySection(
+                            images = galleryImages,
+                            onOpen = { index -> galleryIndex = index },
+                        )
+                    }
+                }
+                if (filterTags.isNotEmpty()) {
+                    item(key = "filters") {
+                        TagFilterSection(
+                            tags = filterTags,
+                            selected = selectedTags,
+                            onToggle = { tag ->
+                                selectedTags = if (tag in selectedTags) {
+                                    selectedTags - tag
+                                } else {
+                                    selectedTags + tag
+                                }
+                            },
+                        )
+                    }
+                }
+                item(key = "works") { WorksSectionHeader(visibleAppearances.size) }
+                if (visibleAppearances.isEmpty()) {
+                    item(key = "no_matches") {
+                        Text(
+                            text = stringResource(R.string.text_empty_holder_secondary_filtered),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(items = visibleAppearances, key = { it.work.id }) { appearance ->
                     CharacterAppearanceCard(appearance = appearance, onReadScene = onReadScene)
+                }
+            }
+        }
+    }
+
+    galleryIndex?.let { index ->
+        GalleryViewer(
+            images = galleryImages,
+            initialIndex = index,
+            onDismiss = { galleryIndex = null },
+        )
+    }
+}
+
+@Composable
+private fun GallerySection(images: List<String>, onOpen: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.pornhwadb_gallery),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(images) { index, image ->
+                AsyncImage(
+                    model = image,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(width = 96.dp, height = 132.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onOpen(index) },
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagFilterSection(tags: List<String>, selected: List<String>, onToggle: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.pornhwadb_filter_tags),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tags.forEach { tag ->
+                FilterChip(
+                    selected = tag in selected,
+                    onClick = { onToggle(tag) },
+                    label = {
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryViewer(images: List<String>, initialIndex: Int, onDismiss: () -> Unit) {
+    var index by remember { mutableStateOf(initialIndex.coerceIn(0, images.lastIndex)) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                AsyncImage(
+                    model = images[index],
+                    contentDescription = stringResource(R.string.pornhwadb_gallery_image),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White)
+                }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { if (index > 0) index-- },
+                        enabled = index > 0,
+                    ) {
+                        Text(text = "‹", color = Color.White)
+                    }
+                    Text(
+                        text = "${index + 1}/${images.size}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                    )
+                    TextButton(
+                        onClick = { if (index < images.lastIndex) index++ },
+                        enabled = index < images.lastIndex,
+                    ) {
+                        Text(text = "›", color = Color.White)
+                    }
                 }
             }
         }
@@ -164,7 +359,11 @@ private fun CharacterScreen(
 }
 
 @Composable
-private fun CharacterHeader(state: CharacterUiState) {
+private fun CharacterHeader(state: CharacterUiState, onPortraitClick: (() -> Unit)? = null) {
+    val portraitModifier = Modifier
+        .size(88.dp)
+        .clip(CircleShape)
+        .let { base -> if (onPortraitClick != null) base.clickable(onClick = onPortraitClick) else base }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -173,10 +372,7 @@ private fun CharacterHeader(state: CharacterUiState) {
         val portrait = state.portraitUrl?.takeIfUsableImageUri()
         if (portrait == null) {
             Box(
-                modifier = Modifier
-                    .size(88.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                modifier = portraitModifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -190,9 +386,7 @@ private fun CharacterHeader(state: CharacterUiState) {
             AsyncImage(
                 model = portrait,
                 contentDescription = state.name,
-                modifier = Modifier
-                    .size(88.dp)
-                    .clip(CircleShape),
+                modifier = portraitModifier,
                 contentScale = ContentScale.Crop,
             )
         }

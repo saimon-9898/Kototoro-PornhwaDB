@@ -1918,6 +1918,9 @@
     <string name="stats_active_days">Active days</string>
     <string name="stats_sessions">Sessions</string>
     <string name="stats_works">Works</string>
+    <string name="pornhwadb_gallery">Gallery</string>
+    <string name="pornhwadb_filter_tags">Filter by tag</string>
+    <string name="pornhwadb_gallery_image">Gallery image</string>
     <string name="stats_activity">Activity</string>
     <string name="stats_activity_days">Last %1$d days</string>
     <string name="stats_streak">%1$d-day streak</string>
