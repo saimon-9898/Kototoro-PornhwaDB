@@ -67,6 +67,7 @@ class CloudstreamRuntimeManager @Inject constructor(
         CloudStreamApp.context = context
         configureCloudstreamNetwork()
         val pluginsDir = File(File(context.filesDir, "cloudstream"), "plugins").apply { mkdirs() }
+        installBundledPlugins(pluginsDir)
         val pluginFiles = pluginsDir.listFiles()
             ?.filter { it.isFile && (it.extension.equals("cs3", ignoreCase = true) || it.extension.equals("zip", ignoreCase = true)) }
             ?.sortedBy { it.name.lowercase() }
@@ -263,7 +264,47 @@ class CloudstreamRuntimeManager @Inject constructor(
             .toList()
     }
 
+    /**
+     * Copies the plugins shipped inside the APK into the plugin directory, so a source that
+     * depends on player/extractor fixes is always at the version the app was built with.
+     * Asset names carry the manifest version ("SexTB-23.cs3"): a missing or older install is
+     * replaced, while a newer build installed from a repository is left alone.
+     */
+    private fun installBundledPlugins(pluginsDir: File) {
+        val assets = runCatching {
+            context.assets.list(BUNDLED_PLUGIN_ASSET_DIR)?.toList().orEmpty()
+        }.getOrDefault(emptyList())
+        if (assets.isEmpty()) return
+        val prefs = context.getSharedPreferences("cloudstream_plugin_versions", Context.MODE_PRIVATE)
+        for (assetName in assets) {
+            if (!assetName.endsWith(".cs3", ignoreCase = true)) continue
+            val stem = assetName.substringBeforeLast('.')
+            val bundledVersion = stem.substringAfterLast('-').toIntOrNull() ?: continue
+            val pluginName = stem.substringBeforeLast('-')
+            if (pluginName.isBlank()) continue
+            val target = File(pluginsDir, "$pluginName.cs3")
+            val installedVersion = runCatching { readManifest(target)?.version }.getOrNull() ?: 0
+            if (installedVersion >= bundledVersion) continue
+            runCatching {
+                context.assets.open("$BUNDLED_PLUGIN_ASSET_DIR/$assetName").use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                prefs.edit()
+                    .putLong(pluginName, bundledVersion.toLong())
+                    .putString("$pluginName:name", pluginName)
+                    .putString("$pluginName:archive", target.name)
+                    .apply()
+                writeDiagnostic(
+                    "bundled:installed asset=$assetName version=$bundledVersion target=${target.absolutePath}",
+                )
+            }.onFailure { error ->
+                writeDiagnostic("bundled:failed asset=$assetName error=${error.javaClass.name}:${error.message}")
+            }
+        }
+    }
+
     private fun readManifest(file: File): PluginManifest? {
+        if (!file.isFile) return null
         ZipFile(file).use { zip ->
             val entry = zip.getEntry("manifest.json")
             if (entry != null) {
@@ -349,5 +390,6 @@ class CloudstreamRuntimeManager @Inject constructor(
 
     companion object {
         private const val TAG = "CloudstreamRuntime"
+        private const val BUNDLED_PLUGIN_ASSET_DIR = "cloudstream-plugins"
     }
 }
