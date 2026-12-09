@@ -2,6 +2,7 @@ package org.skepsun.kototoro.pornhwadb.ui
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
 import androidx.activity.viewModels
@@ -620,6 +621,8 @@ private fun SceneRow(
  * manifest already declares WRITE_EXTERNAL_STORAGE for this purpose.
  */
 private fun downloadImage(context: Context, url: String) {
+    // 1DM first: it handles http(s) links through ACTION_VIEW or a shared link.
+    if (handTo1Dm(context, url)) return
     val extension = url.substringBefore('?').substringAfterLast('/', "")
         .substringAfterLast('.', "")
         .lowercase()
@@ -634,4 +637,25 @@ private fun downloadImage(context: Context, url: String) {
     runCatching {
         (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
     }
+}
+
+private const val ONE_DM_PACKAGE = "idm.internet.download.manager"
+
+/** Hands [url] to 1DM if it is installed and accepts it. */
+private fun handTo1Dm(context: Context, url: String): Boolean {
+    val candidates = listOf(
+        Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(ONE_DM_PACKAGE),
+        Intent(Intent.ACTION_SEND)
+            .setPackage(ONE_DM_PACKAGE)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, url),
+    )
+    for (intent in candidates) {
+        if (intent.resolveActivity(context.packageManager) == null) continue
+        val launched = runCatching {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (launched) return true
+    }
+    return false
 }

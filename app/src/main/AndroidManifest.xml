@@ -46,6 +46,8 @@
 
 	<queries>
 		<package android:name="com.github.tvbox.osc" />
+		<!-- 1DM download manager: the gallery download button hands links to it -->
+		<package android:name="idm.internet.download.manager" />
 		<provider android:authorities="com.github.tvbox.osc.tvbox.bootstrap" />
 		<intent>
 			<action android:name="com.github.tvbox.osc.action.BIND_TVBOX_RUNTIME" />
