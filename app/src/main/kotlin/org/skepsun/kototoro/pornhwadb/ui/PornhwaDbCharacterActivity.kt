@@ -1,6 +1,9 @@
 package org.skepsun.kototoro.pornhwadb.ui
 
+import android.app.DownloadManager
+import android.content.Context
 import android.os.Bundle
+import android.os.Environment
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,12 +51,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dagger.hilt.android.AndroidEntryPoint
@@ -308,6 +313,7 @@ private fun TagFilterSection(tags: List<String>, selected: List<String>, onToggl
 @Composable
 private fun GalleryViewer(images: List<String>, initialIndex: Int, onDismiss: () -> Unit) {
     var index by remember { mutableStateOf(initialIndex.coerceIn(0, images.lastIndex)) }
+    val context = LocalContext.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -320,13 +326,21 @@ private fun GalleryViewer(images: List<String>, initialIndex: Int, onDismiss: ()
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
                 )
-                IconButton(
-                    onClick = onDismiss,
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp),
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White)
+                    IconButton(onClick = { downloadImage(context, images[index]) }) {
+                        Icon(
+                            painter = rememberSafePainter(R.drawable.ic_download),
+                            contentDescription = stringResource(R.string.download),
+                            tint = Color.White,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White)
+                    }
                 }
                 Row(
                     modifier = Modifier
@@ -596,5 +610,28 @@ private fun SceneRow(
                 }
             }
         }
+    }
+}
+
+/**
+ * Hands one gallery image to the system download manager, so it lands in the public
+ * Downloads folder and shows a progress notification - the same path the app update
+ * flow uses. No storage permission is needed on API 29+; on older releases the
+ * manifest already declares WRITE_EXTERNAL_STORAGE for this purpose.
+ */
+private fun downloadImage(context: Context, url: String) {
+    val extension = url.substringBefore('?').substringAfterLast('/', "")
+        .substringAfterLast('.', "")
+        .lowercase()
+        .takeIf { it in setOf("jpg", "jpeg", "png", "webp", "gif") } ?: "jpg"
+    val request = DownloadManager.Request(url.toUri())
+        .setTitle("PornhwaDB gallery")
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        .setDestinationInExternalPublicDir(
+            Environment.DIRECTORY_DOWNLOADS,
+            "pornhwadb_${System.currentTimeMillis()}.$extension",
+        )
+    runCatching {
+        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
     }
 }
