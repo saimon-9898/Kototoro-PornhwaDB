@@ -253,6 +253,7 @@ object BackupPayloadGuard {
     private val KOTOTORO_APPLICATION_IDS = setOf(
         "org.skepsun.kototoro",
         "org.skepsun.kototoro.debug",
+        "org.skepsun.kototoro.dev",
         "org.skepsun.kototoro.nightly",
     )
     private val json = Json {

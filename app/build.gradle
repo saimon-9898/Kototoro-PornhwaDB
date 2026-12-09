@@ -66,6 +66,16 @@ android {
 	namespace = 'org.skepsun.kototoro'
 
 	signingConfigs {
+		// Stable dev key checked into the repo. Every hosted CI runner otherwise
+		// generates a brand-new ~/.android/debug.keystore, so each build is signed
+		// with a different certificate and Android refuses the update with
+		// "App not installed as package conflicts with an existing package".
+		debug {
+			storeFile rootProject.file('keystore/kototoro-debug.jks')
+			storePassword 'kototoro123'
+			keyAlias 'kototorodev'
+			keyPassword 'kototoro123'
+		}
 		release {
 			// Only configure signing if properties are provided
 			if (project.hasProperty('RELEASE_STORE_FILE')) {
@@ -131,7 +141,10 @@ android {
 	}
 	buildTypes {
 		debug {
-			applicationIdSuffix = '.debug'
+			// Distinct package id so the dev build can be installed next to any
+			// earlier debug build signed with a different (per-runner) key.
+			applicationIdSuffix = '.dev'
+			signingConfig signingConfigs.debug
 		}
 		release {
 			minifyEnabled true
