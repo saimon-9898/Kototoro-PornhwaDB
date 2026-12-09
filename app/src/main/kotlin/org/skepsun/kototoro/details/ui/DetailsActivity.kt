@@ -166,7 +166,7 @@ class DetailsActivity :
             is DetailsAction.OpenTrackingDiscover -> this.router.openTrackingDiscover(action.service, action.forceLoad)
             is DetailsAction.SearchAuthorOnSource -> this.router.openSearch(action.source, action.author)
             is DetailsAction.SearchAuthorEverywhere -> this.router.openSearch(action.author, SearchKind.AUTHOR)
-            is DetailsAction.SearchTagOnSource -> this.router.openSearch(action.tag.source, action.tag.title)
+            is DetailsAction.SearchTagOnSource -> this.router.openTagSource(action.tag)
             is DetailsAction.SearchTagEverywhere -> this.router.openSearch(action.tagTitle, SearchKind.TAG)
             is DetailsAction.OpenWebUrl -> router.openBrowser(action.url, null, null)
             is DetailsAction.SelectBranch -> viewModel.setSelectedBranch(action.branch)

@@ -144,7 +144,7 @@ class CloudstreamContentRepository(
             largeCoverUrl = response.backgroundPosterUrl ?: response.posterUrl ?: manga.largeCoverUrl,
             description = response.plot ?: manga.description,
             tags = response.tags.orEmpty()
-                .map { ContentTag(it, it, source) }
+                .map { tag -> ContentTag(tag, actressProfileUrl(response, tag) ?: tag, source) }
                 .toSet()
                 .ifEmpty { manga.tags },
             state = response.toKotoState() ?: manga.state,
@@ -190,6 +190,19 @@ class CloudstreamContentRepository(
         resolveVideoPages(chapter, clearCache) { event ->
             trySend(event)
         }
+    }
+
+    /**
+     * Extensions publish cast members twice: as plain tags and as "Actress: <name>"
+     * recommendations that carry her profile URL. Return that URL for the matching tag so
+     * the tag opens the profile instead of searching the bare name.
+     */
+    private fun actressProfileUrl(response: LoadResponse, tag: String): String? {
+        return response.recommendations.orEmpty().firstOrNull { recommendation ->
+            val name = recommendation.name
+            name.startsWith(ACTRESS_TAG_PREFIX, ignoreCase = true) &&
+                name.substring(ACTRESS_TAG_PREFIX.length).trim().equals(tag, ignoreCase = true)
+        }?.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
     }
 
     override suspend fun getFilterOptions(): ContentListFilterOptions {
@@ -868,6 +881,7 @@ class CloudstreamContentRepository(
     companion object {
         private const val TAG = "CloudstreamRepo"
         private const val SECTION_TAG_PREFIX = "cloudstream-section:"
+        private const val ACTRESS_TAG_PREFIX = "Actress:"
         private const val PLAYBACK_CACHE_TTL_MILLIS = 20 * 60 * 1000L
         private val PLAYABLE_LINK_TYPES = setOf(
             ExtractorLinkType.VIDEO,

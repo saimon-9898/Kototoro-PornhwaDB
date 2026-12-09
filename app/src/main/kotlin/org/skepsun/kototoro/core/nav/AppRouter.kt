@@ -108,6 +108,7 @@ import org.skepsun.kototoro.parsers.model.ContentType
 
 import org.skepsun.kototoro.parsers.model.ContentTag
 import org.skepsun.kototoro.parsers.model.SortOrder
+import org.skepsun.kototoro.parsers.model.RATING_UNKNOWN
 import org.skepsun.kototoro.parsers.util.ellipsize
 import org.skepsun.kototoro.parsers.util.isNullOrEmpty
 import org.skepsun.kototoro.parsers.util.mapToArray
@@ -261,6 +262,35 @@ class AppRouter(
     }
 
     fun openSearch(source: ContentSource, query: String) = openList(source, ContentListFilter(query = query), null)
+
+    /**
+     * Tags normally open a search for their title, but a tag key may be an absolute URL that
+     * the source itself published (an extension can expose an actress profile that way).
+     * In that case open the page the tag points at instead of searching its name.
+     */
+    fun openTagSource(tag: ContentTag) {
+        val url = tag.key
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            openSearch(tag.source, tag.title)
+            return
+        }
+        openDetails(
+            Content(
+                id = url.hashCode().toLong(),
+                title = tag.title,
+                altTitles = emptySet(),
+                url = url,
+                publicUrl = url,
+                rating = RATING_UNKNOWN,
+                contentRating = null,
+                coverUrl = null,
+                tags = emptySet(),
+                state = null,
+                authors = emptySet(),
+                source = tag.source,
+            ),
+        )
+    }
 
     fun openSourcePresets() {
         startActivity(SourcePresetListActivity::class.java)

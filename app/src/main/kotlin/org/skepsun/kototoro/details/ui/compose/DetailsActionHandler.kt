@@ -63,7 +63,7 @@ internal fun handleDetailsAction(
         is DetailsAction.OpenTrackingDiscover -> appRouter.openTrackingDiscover(action.service, action.forceLoad)
         is DetailsAction.SearchAuthorOnSource -> appRouter.openSearch(action.source, action.author)
         is DetailsAction.SearchAuthorEverywhere -> appRouter.openSearch(action.author, SearchKind.AUTHOR)
-        is DetailsAction.SearchTagOnSource -> appRouter.openSearch(action.tag.source, action.tag.title)
+        is DetailsAction.SearchTagOnSource -> appRouter.openTagSource(action.tag)
         is DetailsAction.SearchTagEverywhere -> appRouter.openSearch(action.tagTitle, SearchKind.TAG)
         is DetailsAction.OpenWebUrl -> appRouter.openBrowser(action.url, null, null)
         is DetailsAction.SelectBranch -> viewModel.setSelectedBranch(action.branch)
