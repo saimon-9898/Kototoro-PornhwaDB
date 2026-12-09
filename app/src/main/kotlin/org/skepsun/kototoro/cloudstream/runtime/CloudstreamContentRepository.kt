@@ -1,5 +1,6 @@
 package org.skepsun.kototoro.cloudstream.runtime
 
+import org.skepsun.kototoro.core.logs.PlaybackDiagFile
 import android.util.Log
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.AnimeSearchResponse
@@ -381,6 +382,10 @@ class CloudstreamContentRepository(
             return listOf(page)
         }
         val cacheKey = source.name to chapter.id
+        PlaybackDiagFile.log(
+            "Cloudstream",
+            "loadLinks start source=${source.displayName} chapter=${chapter.id} url=${chapter.url} clearCache=$clearCache",
+        )
         val snapshot = playbackCache.prepare(cacheKey, clearCache)
         val subtitles = LinkedHashMap<String, SubtitleFile>().apply {
             snapshot.subtitles.forEach { put(it.url, it) }
@@ -417,6 +422,10 @@ class CloudstreamContentRepository(
         }
         if (snapshot.saturated) {
             Log.d(TAG, "loadLinks using saturated cache source=${source.displayName} chapterId=${chapter.id}")
+            PlaybackDiagFile.log(
+                "Cloudstream",
+                "loadLinks saturated cache links=${links.size} subtitles=${subtitles.size}",
+            )
             return links.values.filter { it.type in PLAYABLE_LINK_TYPES }.map { it.toPage() }
         }
         var detectedChallenge: CloudFlareProtectedException? = null
@@ -425,6 +434,10 @@ class CloudstreamContentRepository(
                 data = chapter.url,
                 isCasting = false,
                 subtitleCallback = { subtitle ->
+                    PlaybackDiagFile.log(
+                        "Cloudstream",
+                        "subtitle lang=${subtitle.lang} url=${subtitle.url.take(120)}",
+                    )
                     if (subtitle.url.isBlank() || !playbackCache.addSubtitle(cacheKey, subtitle.url, subtitle)) {
                         return@loadLinks
                     }
@@ -443,8 +456,17 @@ class CloudstreamContentRepository(
                             "loadLinks rejected invalid url source=${source.displayName} chapterId=${chapter.id} " +
                                 "name=${link.name} url=${link.url}",
                         )
+                        PlaybackDiagFile.log(
+                            "Cloudstream",
+                            "rejected link name=${link.name} type=${link.type} url=${link.url.take(120)}",
+                        )
                         return@loadLinks
                     }
+                    PlaybackDiagFile.log(
+                        "Cloudstream",
+                        "link name=${link.name} type=${link.type} quality=${link.quality} " +
+                            "headers=${link.getAllHeaders().keys} url=${link.url.take(160)}",
+                    )
                     if (!playbackCache.addLink(cacheKey, link.url, link)) {
                         return@loadLinks
                     }
@@ -460,6 +482,11 @@ class CloudstreamContentRepository(
                 },
             )
             detectedChallenge = result.challenge ?: detectedChallenge
+            PlaybackDiagFile.log(
+                "Cloudstream",
+                "loadLinks returned success=${result.success} links=${links.size} subtitles=${subtitles.size} " +
+                    "challenge=${result.challenge != null}",
+            )
             return result.success
         }
         var success = false

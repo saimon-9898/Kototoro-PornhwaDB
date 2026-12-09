@@ -30,6 +30,7 @@ import org.skepsun.kototoro.R
 import com.github.tvbox.osc.base.App
 import org.skepsun.kototoro.aniyomi.AniyomiExtensionManager
 import org.skepsun.kototoro.core.db.MangaDatabase
+import org.skepsun.kototoro.core.logs.PlaybackDiagFile
 import org.skepsun.kototoro.core.os.AppValidator
 import org.skepsun.kototoro.core.os.RomCompat
 import org.skepsun.kototoro.core.prefs.AppSettings
@@ -70,6 +71,7 @@ open class BaseApp : App(), Configuration.Provider, SingletonImageLoader.Factory
         if (ACRA.isACRASenderServiceProcess()) {
             return
         }
+        PlaybackDiagFile.install(this)
         entryPoint.settings().reconcileAfterAppUpgrade(BuildConfig.VERSION_CODE)
         AppCompatDelegate.setDefaultNightMode(entryPoint.settings().theme)
         // TLS 1.3 support for Android < 10

@@ -17,6 +17,7 @@ import org.skepsun.kototoro.R
 import org.skepsun.kototoro.core.model.getPreferredBranch
 import org.skepsun.kototoro.core.model.parcelable.ParcelableContent
 import org.skepsun.kototoro.core.nav.AppRouter
+import org.skepsun.kototoro.core.logs.PlaybackDiagFile
 import org.skepsun.kototoro.core.network.ContentHttpClient
 import org.skepsun.kototoro.core.parser.ContentDataRepository
 import org.skepsun.kototoro.core.parser.ContentRepository
@@ -333,6 +334,11 @@ class DownloadDialogViewModel @Inject constructor(
             val candidates = repo.resolveVideoCandidates(firstChapter)
                 .filter { it.url.isNotBlank() && it.title.isNotBlank() }
                 .distinctBy { it.url }
+            PlaybackDiagFile.log(
+                "Download",
+                "resolved ${candidates.size} files for chapter=${firstChapter.id} " +
+                    candidates.joinToString { "${it.title.take(24)}|${it.mediaKind}|${it.resolution}" },
+            )
             if (candidates.isEmpty()) return@runCatchingCancellable
             // Describing a file costs a request, so only the first few are probed.
             val described = candidates.take(MAX_DESCRIBED_FILES).map { describe(it) }
@@ -340,6 +346,7 @@ class DownloadDialogViewModel @Inject constructor(
             videoQualities.value = described.map { it.key }.distinct()
         }.onFailure {
             it.printStackTraceDebug()
+            PlaybackDiagFile.logThrowable("Download", "file resolution failed", it)
         }
     }
 
