@@ -115,7 +115,7 @@ private fun VideoPosterCard(
 	Column(modifier = modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)) {
 		AsyncImage(
 			model = poster,
-			contentDescription = chapter.title,
+			contentDescription = chapter.title.orEmpty(),
 			contentScale = ContentScale.Crop,
 			modifier = Modifier
 				.fillMaxWidth()
@@ -123,7 +123,7 @@ private fun VideoPosterCard(
 				.clip(RoundedCornerShape(8.dp)),
 		)
 		Text(
-			text = chapter.title,
+			text = chapter.title.orEmpty(),
 			style = MaterialTheme.typography.bodySmall,
 			maxLines = 2,
 			overflow = TextOverflow.Ellipsis,
