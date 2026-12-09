@@ -357,6 +357,14 @@ private fun DetailsScreenContent(
     val initialContent = remember { PendingDetailsNavigation.lastContent() }
     val content = mangaDetails?.toContent() ?: initialContent
     val contentType = resolvedMetadataContentType
+    // Resolve the server files as soon as a video page opens, so the download dialog already
+    // has them (with type, resolution and duration) instead of starting from scratch when tapped.
+    LaunchedEffect(content?.id, contentType) {
+        val current = content ?: return@LaunchedEffect
+        if (contentType == ContentType.VIDEO) {
+            downloadDialogViewModel.initialize(listOf(current))
+        }
+    }
     LaunchedEffect(
         content?.id,
         content?.source?.name,

@@ -117,7 +117,7 @@ fun DownloadDialog(
     val chaptersSelectOptions by viewModel.chaptersSelectOptions.collectAsStateWithLifecycle()
     val isVideoContent by viewModel.isVideoContent.collectAsStateWithLifecycle()
     val isVideoQualitiesLoading by viewModel.isVideoQualitiesLoading.collectAsStateWithLifecycle()
-    val videoQualities by viewModel.videoQualities.collectAsStateWithLifecycle()
+    val videoFiles by viewModel.videoFiles.collectAsStateWithLifecycle()
     val defaultFormat by viewModel.defaultFormat.collectAsStateWithLifecycle()
     val availableDestinations by viewModel.availableDestinations.collectAsStateWithLifecycle()
 
@@ -142,8 +142,8 @@ fun DownloadDialog(
         selectedDestination = availableDestinations.firstOrNull { it.isChecked }
             ?: availableDestinations.firstOrNull()
     }
-    LaunchedEffect(videoQualities, isVideoContent) {
-        if (!isVideoContent || selectedVideoQuality !in videoQualities.orEmpty()) {
+    LaunchedEffect(videoFiles, isVideoContent) {
+        if (!isVideoContent || selectedVideoQuality !in videoFiles.orEmpty().map { it.key }) {
             selectedVideoQuality = null
         }
     }
@@ -335,12 +335,21 @@ fun DownloadDialog(
 
                 // Video Quality
                 if (isVideoContent) {
-                    Text(text = stringResource(id = R.string.video_quality), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
+                    Text(
+                        text = buildString {
+                            append(stringResource(id = R.string.video_quality))
+                            val count = videoFiles.orEmpty().size
+                            if (count > 0) append(" (").append(count).append(')')
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
                     SelectableValueCard(
                         value = if (isVideoQualitiesLoading) {
                             stringResource(id = R.string.fetching_video_quality)
                         } else {
-                            selectedVideoQuality ?: stringResource(id = R.string.system_default)
+                            videoFiles.orEmpty().firstOrNull { it.key == selectedVideoQuality }?.label
+                                ?: stringResource(id = R.string.system_default)
                         },
                         expanded = showVideoQualityMenu,
                         enabled = !isVideoQualitiesLoading,
@@ -355,11 +364,11 @@ fun DownloadDialog(
                                 showVideoQualityMenu = false
                             },
                         )
-                        videoQualities.orEmpty().forEach { quality ->
+                        videoFiles.orEmpty().forEach { file ->
                             DropdownMenuItem(
-                                text = { Text(text = quality) },
+                                text = { Text(text = file.label) },
                                 onClick = {
-                                    selectedVideoQuality = quality
+                                    selectedVideoQuality = file.key
                                     showVideoQualityMenu = false
                                 },
                             )

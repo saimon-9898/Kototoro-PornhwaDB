@@ -2738,7 +2738,11 @@ class VideoPlayerActivity : BaseComposeFullscreenActivity(), ReaderNavigationCal
                     onClick = ::showAspectRatioDialog,
                 ),
                 VideoActionDialogItem(
-                    title = getString(R.string.save_manga_video),
+                    title = if (availableVideos.isEmpty()) {
+                        getString(R.string.save_manga_video)
+                    } else {
+                        getString(R.string.save_manga_video) + " (" + availableVideos.size + ")"
+                    },
                     iconRes = R.drawable.ic_download,
                     onClick = ::downloadCurrentChapter,
                 ),
@@ -2878,6 +2882,8 @@ class VideoPlayerActivity : BaseComposeFullscreenActivity(), ReaderNavigationCal
             destination = null,
             format = null,
             allowMeteredNetwork = true,
+            // Save the stream the user is actually watching, not whichever the worker picks.
+            preferredQuality = availableVideos.getOrNull(currentVideoIndex)?.videoTitle,
         )
         lifecycleScope.launch {
             downloadScheduler.schedule(setOf(manga to task))

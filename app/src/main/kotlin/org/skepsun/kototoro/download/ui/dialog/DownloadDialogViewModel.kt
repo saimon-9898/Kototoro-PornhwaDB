@@ -5,15 +5,19 @@ import androidx.collection.ArraySet
 import androidx.collection.MutableLongLongMap
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
+import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.skepsun.kototoro.R
 import org.skepsun.kototoro.core.model.getPreferredBranch
 import org.skepsun.kototoro.core.model.parcelable.ParcelableContent
 import org.skepsun.kototoro.core.nav.AppRouter
+import org.skepsun.kototoro.core.network.ContentHttpClient
 import org.skepsun.kototoro.core.parser.ContentDataRepository
 import org.skepsun.kototoro.core.parser.ContentRepository
 import org.skepsun.kototoro.core.prefs.AppSettings
@@ -37,8 +41,23 @@ import org.skepsun.kototoro.parsers.util.runCatchingCancellable
 import org.skepsun.kototoro.parsers.util.sizeOrZero
 import org.skepsun.kototoro.parsers.util.suspendlazy.suspendLazy
 import org.skepsun.kototoro.settings.storage.DirectoryModel
+import org.skepsun.kototoro.video.domain.VideoCandidate
 import org.skepsun.kototoro.video.domain.resolveVideoCandidates
+import org.skepsun.kototoro.video.player.PlaybackMediaKind
+import java.net.URI
+import java.util.Locale
 import javax.inject.Inject
+
+/** One downloadable file behind a video server, with the facts the picker can show. */
+data class VideoFileOption(
+    /** The candidate title, kept verbatim: the download worker matches on it. */
+    val key: String,
+    val label: String,
+    val kind: String,
+    val resolution: Int?,
+    val durationMs: Long?,
+    val sizeBytes: Long?,
+)
 
 @HiltViewModel
 class DownloadDialogViewModel @Inject constructor(
@@ -50,6 +69,7 @@ class DownloadDialogViewModel @Inject constructor(
     private val mangaRepositoryFactory: ContentRepository.Factory,
     private val historyRepository: HistoryRepository,
     private val settings: AppSettings,
+    @ContentHttpClient private val httpClient: OkHttpClient,
 ) : BaseViewModel() {
 
     private val initialManga = savedStateHandle.get<Array<ParcelableContent>>(AppRouter.KEY_MANGA)
@@ -80,6 +100,9 @@ class DownloadDialogViewModel @Inject constructor(
     )
     val isOptionsLoading = MutableStateFlow(true)
     val videoQualities = MutableStateFlow<List<String>?>(null)
+
+    /** Every file the servers of the first chapter offer, with type, resolution and duration. */
+    val videoFiles = MutableStateFlow<List<VideoFileOption>?>(null)
     val isVideoContent = MutableStateFlow(false)
     val isVideoQualitiesLoading = MutableStateFlow(false)
 
@@ -307,15 +330,119 @@ class DownloadDialogViewModel @Inject constructor(
         val repo = mangaRepositoryFactory.create(firstManga.source)
 
         runCatchingCancellable {
-            val qualities = repo.resolveVideoCandidates(firstChapter)
-                .map { it.title.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
-            if (qualities.isNotEmpty()) {
-                videoQualities.value = qualities
-            }
+            val candidates = repo.resolveVideoCandidates(firstChapter)
+                .filter { it.url.isNotBlank() && it.title.isNotBlank() }
+                .distinctBy { it.url }
+            if (candidates.isEmpty()) return@runCatchingCancellable
+            // Describing a file costs a request, so only the first few are probed.
+            val described = candidates.take(MAX_DESCRIBED_FILES).map { describe(it) }
+            videoFiles.value = described
+            videoQualities.value = described.map { it.key }.distinct()
         }.onFailure {
             it.printStackTraceDebug()
+        }
+    }
+
+    private suspend fun describe(candidate: VideoCandidate): VideoFileOption {
+        val resolution = candidate.resolution
+            ?: Regex("""(\d{3,4})p""").find(candidate.title)?.groupValues?.get(1)?.toIntOrNull()
+        val kind = when (candidate.mediaKind) {
+            PlaybackMediaKind.HLS -> "HLS"
+            PlaybackMediaKind.DASH -> "DASH"
+            PlaybackMediaKind.TORRENT -> "TORRENT"
+            PlaybackMediaKind.PROGRESSIVE -> "MP4"
+            else -> detectKind(candidate.url)
+        }
+        val headers = candidate.headers.orEmpty()
+        val durationMs = if (kind == "HLS") probeHls(candidate.url, headers) else null
+        val sizeBytes = if (kind == "MP4") probeSize(candidate.url, headers) else null
+        val label = buildString {
+            append(candidate.title.trim().ifEmpty { kind })
+            resolution?.let { append(" · ").append(it).append('p') }
+            append(" · ").append(kind)
+            durationMs?.let { append(" · ").append(formatDuration(it)) }
+            sizeBytes?.let { append(" · ").append(formatSize(it)) }
+        }
+        return VideoFileOption(
+            key = candidate.title.trim(),
+            label = label,
+            kind = kind,
+            resolution = resolution,
+            durationMs = durationMs,
+            sizeBytes = sizeBytes,
+        )
+    }
+
+    private fun detectKind(url: String): String = when {
+        url.contains(".m3u8", ignoreCase = true) || url.contains(".txt", ignoreCase = true) -> "HLS"
+        url.contains(".mpd", ignoreCase = true) -> "DASH"
+        url.contains(".mp4", ignoreCase = true) ||
+            url.contains(".mkv", ignoreCase = true) ||
+            url.contains(".webm", ignoreCase = true) -> "MP4"
+        else -> "FILE"
+    }
+
+    private suspend fun httpText(url: String, headers: Map<String, String>): String? = runCatching {
+        val request = Request.Builder().url(url).apply {
+            headers.forEach { (name, value) -> header(name, value) }
+        }.get().build()
+        httpClient.newCall(request).await().use { response ->
+            if (!response.isSuccessful) return null
+            response.body.string()
+        }
+    }.getOrNull()
+
+    /**
+     * Length of an HLS stream: the sum of its segment durations, following the first variant when
+     * the URL is a master playlist. Null when the playlist cannot be read.
+     */
+    private suspend fun probeHls(url: String, headers: Map<String, String>): Long? {
+        var playlist = httpText(url, headers) ?: return null
+        if (playlist.contains("#EXT-X-STREAM-INF")) {
+            val variant = playlist.lineSequence()
+                .dropWhile { !it.startsWith("#EXT-X-STREAM-INF") }
+                .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+                ?.trim()
+                ?: return null
+            val variantUrl = runCatching { URI(url).resolve(variant).toString() }.getOrNull() ?: return null
+            playlist = httpText(variantUrl, headers) ?: return null
+        }
+        val durations = Regex("""#EXTINF:\s*([0-9.]+)""")
+            .findAll(playlist)
+            .mapNotNull { it.groupValues[1].toDoubleOrNull() }
+            .toList()
+        if (durations.isEmpty()) return null
+        return (durations.sum() * 1000).toLong()
+    }
+
+    /** Total size from a HEAD request; null when the server does not report it. */
+    private suspend fun probeSize(url: String, headers: Map<String, String>): Long? = runCatching {
+        val request = Request.Builder().url(url).apply {
+            headers.forEach { (name, value) -> header(name, value) }
+        }.head().build()
+        httpClient.newCall(request).await().use { response ->
+            response.header("Content-Length")?.toLongOrNull()
+        }
+    }.getOrNull()
+
+    private fun formatDuration(ms: Long): String {
+        val totalSeconds = ms / 1000
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return if (hours > 0) {
+            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%d:%02d", minutes, seconds)
+        }
+    }
+
+    private fun formatSize(bytes: Long): String {
+        val mb = bytes / (1024.0 * 1024.0)
+        return if (mb >= 1024) {
+            String.format(Locale.US, "%.1f GB", mb / 1024)
+        } else {
+            String.format(Locale.US, "%.0f MB", mb)
         }
     }
 
@@ -327,5 +454,9 @@ class DownloadDialogViewModel @Inject constructor(
 
     private fun <T> MutableMap<T, Int>.increment(key: T) {
         put(key, getOrDefault(key, 0) + 1)
+    }
+
+    private companion object {
+        const val MAX_DESCRIBED_FILES = 12
     }
 }

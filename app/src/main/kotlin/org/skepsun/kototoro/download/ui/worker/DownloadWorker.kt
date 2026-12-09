@@ -2010,7 +2010,10 @@ class DownloadWorker @AssistedInject constructor(
         chapter: ContentChapter,
         task: DownloadTask,
     ): VideoDownloadTarget? {
+        // DASH manifests are playable but not downloadable here: saving the .mpd would store an
+        // XML file instead of media. Prefer any other server the source offers.
         val candidates = repo.resolveVideoCandidates(chapter)
+            .filterNot { it.mediaKind == org.skepsun.kototoro.video.player.PlaybackMediaKind.DASH }
         if (candidates.isNotEmpty()) {
             var selected = selectVideoCandidate(candidates, task.preferredQuality)
             if (selected == null) {
