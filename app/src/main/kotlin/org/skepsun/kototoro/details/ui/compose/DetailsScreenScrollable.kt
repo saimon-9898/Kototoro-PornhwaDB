@@ -307,6 +307,24 @@ internal fun DetailsScrollableContent(
                 onActionClick(DetailsAction.ManageTrackingBinding(match.service, match.remoteId, match.title, match.url))
             },
         )
+        val cloudstreamProfile = content?.takeIf {
+            it.source is org.skepsun.kototoro.cloudstream.model.CloudstreamSource && !it.chapters.isNullOrEmpty()
+        }
+        if (!preferLightweightFirstFrame && cloudstreamProfile != null) {
+            val profileBase = cloudstreamProfile.publicUrl.substringBefore("?").substringBefore("#")
+            ActressProfileSection(
+                manga = cloudstreamProfile,
+                videos = cloudstreamProfile.chapters.orEmpty(),
+                filters = relatedContent.filter { item ->
+                    item.manga.publicUrl.contains("?") &&
+                        item.manga.publicUrl.substringBefore("?").substringBefore("#") == profileBase
+                },
+                outerHorizontalPadding = outerHorizontalPadding,
+                onFilterClick = { item ->
+                    onActionClick(DetailsAction.OpenContent(item.toContentWithOverride()))
+                },
+            )
+        }
         if (!preferLightweightFirstFrame && relatedContent.isNotEmpty()) {
             DetailsRelatedContentSection(
                 items = relatedContent,
