@@ -1047,7 +1047,7 @@ internal fun LocalTopLevelRouteContent(
     }
 
     if (showInlineFilters) {
-        val filterOwner = activity as? FilterCoordinator.Owner
+        val filterOwner = activity as? org.skepsun.kototoro.filter.ui.FilterCoordinator.Owner
         if (filterOwner != null) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
@@ -1172,27 +1172,6 @@ internal fun SuggestionsTopLevelRouteContent(
     DisposableEffect(Unit) {
         onDispose {
             onExploreSourceSelectionTopBarChanged(RouteScopedTopBarOverrideState(TOP_BAR_OWNER_SUGGESTIONS, null))
-        }
-    }
-
-    if (showInlineFilters) {
-        val filterOwner = activity as? FilterCoordinator.Owner
-        if (filterOwner != null) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .heightIn(min = 240.dp, max = 560.dp),
-            ) {
-                org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
-                    filter = filterOwner.filterCoordinator,
-                    isEmbedded = true,
-                    onDismiss = { showInlineFilters = false },
-                    onOpenTagCatalog = { groupTitle, excludeMode ->
-                        appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
-                    },
-                )
-            }
         }
     }
 
@@ -1418,27 +1397,6 @@ internal fun UpdatedTopLevelRouteContent(
             )
         } else {
             onExploreSourceSelectionTopBarChanged(RouteScopedTopBarOverrideState(TOP_BAR_OWNER_UPDATED, null))
-        }
-    }
-
-    if (showInlineFilters) {
-        val filterOwner = activity as? FilterCoordinator.Owner
-        if (filterOwner != null) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .heightIn(min = 240.dp, max = 560.dp),
-            ) {
-                org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
-                    filter = filterOwner.filterCoordinator,
-                    isEmbedded = true,
-                    onDismiss = { showInlineFilters = false },
-                    onOpenTagCatalog = { groupTitle, excludeMode ->
-                        appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
-                    },
-                )
-            }
         }
     }
 
