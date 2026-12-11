@@ -85,3 +85,13 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
 - `MainShellScene` inline panel uses `viewModel.filterCoordinator` (LocalListViewModel extends
   RemoteListViewModel which exposes it), not the host Activity.
 - APK `ae8cc60` built (older set); new commit builds next.
+
+## Round 5: videos play, download fails
+- fMP4 HLS (.m4s + #EXT-X-MAP init) was saved as .ts. After a successful HLS download the
+  worker sniffs the "ftyp" box and renames .ts -> .mp4. No ffmpeg in app, so no remux;
+  separate audio rendition (if present) downloads as its own track through target.audios.
+- Root cause found: CloudstreamLinkSessionCache saturated with signed URLs; nothing invalidated
+  expired (?s=&e=) links on reuse, so resolveVideoPages kept returning dead URLs for the
+  download path while fresh playback resolves worked. Added isCloudstreamLinkExpired +
+  cache.invalidate() + re-resolve when all cached playable links expired (before emission).
+- APK: animez-051c31f + prior. New commit builds next.
