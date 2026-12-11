@@ -1047,23 +1047,21 @@ internal fun LocalTopLevelRouteContent(
     }
 
     if (showInlineFilters) {
-        val filterOwner = activity as? org.skepsun.kototoro.filter.ui.FilterCoordinator.Owner
-        if (filterOwner != null) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .heightIn(min = 240.dp, max = 560.dp),
-            ) {
-                org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
-                    filter = filterOwner.filterCoordinator,
-                    isEmbedded = true,
-                    onDismiss = { showInlineFilters = false },
-                    onOpenTagCatalog = { groupTitle, excludeMode ->
-                        appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
-                    },
-                )
-            }
+        // LocalListViewModel extends RemoteListViewModel, which exposes its coordinator.
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .heightIn(min = 240.dp, max = 560.dp),
+        ) {
+            org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
+                filter = viewModel.filterCoordinator,
+                isEmbedded = true,
+                onDismiss = { showInlineFilters = false },
+                onOpenTagCatalog = { groupTitle, excludeMode ->
+                    appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
+                },
+            )
         }
     }
 
