@@ -95,3 +95,6 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
   download path while fresh playback resolves worked. Added isCloudstreamLinkExpired +
   cache.invalidate() + re-resolve when all cached playable links expired (before emission).
 - APK: animez-051c31f + prior. New commit builds next.
+- APK `b3f7a06`: verify-branch success (run 48899808832), artifact downloaded to
+  `~/animez-apks/animez-b3f7a06.apk` + `/sdcard/Download/animez-b3f7a06.apk`.
+  Compile fix: String.isCloudstreamLinkExpired extension (was top-level fn).
