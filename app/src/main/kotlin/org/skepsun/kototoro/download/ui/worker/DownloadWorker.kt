@@ -1939,7 +1939,7 @@ class DownloadWorker @AssistedInject constructor(
                 shouldDownloadVideoAsHls(target.mediaKind, target.url) {
                     probeResponsePrefix(repo.source, target.url, target.headers)
                 }
-            val fileName = buildVideoFileName(chapter, target.extension(torrentStream, downloadAsHls))
+            var fileName = buildVideoFileName(chapter, target.extension(torrentStream, downloadAsHls))
             val outputFile = mangaDir.findOrCreateFile(fileName)
             val partialFile = mangaDir.findOrCreateFile("$fileName.part")
             try {
@@ -1976,6 +1976,24 @@ class DownloadWorker @AssistedInject constructor(
                         outputFile.openOutputStream(false).use { output -> input.copyTo(output) }
                     }
                     partialFile.delete()
+                }
+                // HLS is often fragmented MP4; keeping the ".ts" name makes the file
+                // unplayable for many players. Sniff the "ftyp" box and rename to .mp4.
+                if (downloadAsHls && fileName.endsWith(".ts", ignoreCase = true)) {
+                    val isFmp4 = runCatching {
+                        outputFile.openInputStream().use { input ->
+                            val head = ByteArray(12)
+                            val n = input.read(head)
+                            n >= 8 && String(head, 4, 4, Charsets.US_ASCII) == "ftyp"
+                        }
+                    }.getOrDefault(false)
+                    if (isFmp4) {
+                        val mp4Name = fileName.removeSuffix(".ts") + ".mp4"
+                        if (outputFile.renameTo(mp4Name)) {
+                            fileName = mp4Name
+                            android.util.Log.i("DownloadWorker", "HLS fMP4 detected, renamed to $mp4Name")
+                        }
+                    }
                 }
                 val publishedFile = mangaDir.findFile(fileName) ?: outputFile
 

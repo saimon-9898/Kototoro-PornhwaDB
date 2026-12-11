@@ -40,6 +40,12 @@ internal class CloudstreamLinkSessionCache<K, L, S>(
         return true
     }
 
+    /** Drop a session so the next resolve re-runs the provider (expired signed URLs). */
+    @Synchronized
+    fun invalidate(key: K) {
+        sessions.remove(key)
+    }
+
     @Synchronized
     fun finish(key: K) {
         val now = nowMillis()

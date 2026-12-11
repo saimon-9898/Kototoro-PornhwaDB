@@ -438,13 +438,29 @@ class CloudstreamContentRepository(
                 source = this@CloudstreamContentRepository.source,
             )
         }
-        snapshot.links
-            .filter { it.type in PLAYABLE_LINK_TYPES }
-            .forEach { onEvent?.invoke(CloudstreamPlaybackEvent.Link(it.toPage(), it.type)) }
-        snapshot.subtitles.forEach { subtitle ->
-            onEvent?.invoke(CloudstreamPlaybackEvent.Subtitle(subtitle.toTrack()))
+        val playableCached = snapshot.links.filter { it.type in PLAYABLE_LINK_TYPES }
+        val cachedExpired = playableCached.isNotEmpty() && playableCached.all { it.url.isCloudstreamLinkExpired() }
+        val cachedUsable = if (cachedExpired) {
+            // Signed media URLs (Voe/CDN ?s=&e=) have lapsed since playback populated the
+            // cache: drop the session and re-resolve once instead of emitting dead links.
+            PlaybackDiagFile.log(
+                "Cloudstream",
+                "loadLinks invalidating expired cached links source=${source.displayName} chapterId=${chapter.id}",
+            )
+            playbackCache.invalidate(cacheKey)
+            links.clear()
+            subtitles.clear()
+            false
+        } else {
+            snapshot.links
+                .filter { it.type in PLAYABLE_LINK_TYPES }
+                .forEach { onEvent?.invoke(CloudstreamPlaybackEvent.Link(it.toPage(), it.type)) }
+            snapshot.subtitles.forEach { subtitle ->
+                onEvent?.invoke(CloudstreamPlaybackEvent.Subtitle(subtitle.toTrack()))
+            }
+            true
         }
-        if (snapshot.saturated) {
+        if (!cachedExpired && cachedUsable && snapshot.saturated) {
             Log.d(TAG, "loadLinks using saturated cache source=${source.displayName} chapterId=${chapter.id}")
             PlaybackDiagFile.log(
                 "Cloudstream",
@@ -1035,6 +1051,21 @@ internal sealed interface CloudstreamPlaybackEvent {
 internal fun resolveCloudstreamEpisodeTitle(name: String?, episodeNumber: Int): String {
     val title = name?.trim().orEmpty()
     return title.takeIf { it.isNotEmpty() && !isCloudstreamStructuredLocator(it) } ?: "Episode $episodeNumber"
+}
+
+/**
+ * Signed CDN URLs commonly carry `e=<epochSeconds>` (or `exp=`/`expires=`) expiry.
+ * True when such an expiry exists and has passed. No expiry param -> false.
+ */
+internal fun isCloudstreamLinkExpired(urlString: String): Boolean {
+    val url = urlString.toHttpUrlOrNull() ?: return false
+    val nowSec = System.currentTimeMillis() / 1000L
+    for (param in listOf("e", "exp", "expires", "expiry")) {
+        val raw = url.queryParameter(param) ?: continue
+        val expSec = raw.toLongOrNull() ?: continue
+        if (expSec > 0L) return expSec <= nowSec
+    }
+    return false
 }
 
 internal fun isCloudstreamStructuredLocator(value: String): Boolean {
