@@ -22,8 +22,20 @@ import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -1222,14 +1234,34 @@ class AppRouter(
         if (composeActivity != null && filterOwner != null) {
             val modalKey = FILTER_SHEET_MODAL_KEY
             composeActivity.showComposeModal(key = modalKey) {
-                FilterSheetRoute(
-                    filter = filterOwner.filterCoordinator,
-                    isEmbedded = false,
-                    onDismiss = { composeActivity.dismissComposeModal(modalKey) },
-                    onOpenTagCatalog = { groupTitle, excludeMode ->
-                        showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
-                    },
-                )
+                // Half-height anchored sheet: the list stays visible behind, so
+                // filtering and sorting happen in-place instead of on a new page.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .clickable { composeActivity.dismissComposeModal(modalKey) },
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.88f)
+                            .navigationBarsPadding(),
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 3.dp,
+                    ) {
+                        FilterSheetRoute(
+                            filter = filterOwner.filterCoordinator,
+                            isEmbedded = false,
+                            onDismiss = { composeActivity.dismissComposeModal(modalKey) },
+                            onOpenTagCatalog = { groupTitle, excludeMode ->
+                                showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
+                            },
+                        )
+                    }
+                }
             }
             return true
         }

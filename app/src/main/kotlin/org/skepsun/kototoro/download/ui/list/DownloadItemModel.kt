@@ -18,6 +18,9 @@ import java.time.Instant
 import java.util.UUID
 import androidx.appcompat.R as appcompatR
 
+private const val SPEED_FAST_BPS = 1_500_000L
+private const val SPEED_SLOW_BPS = 400_000L
+
 data class DownloadItemModel(
     val id: UUID,
     val workState: WorkInfo.State,
@@ -30,6 +33,7 @@ data class DownloadItemModel(
     val max: Int,
     val progress: Int,
     val eta: Long,
+    val speedBytesPerSecond: Long = 0L,
     val isStuck: Boolean,
     val timestamp: Instant,
     val chaptersDownloaded: Int,
@@ -50,6 +54,16 @@ data class DownloadItemModel(
     val canResume: Boolean
         get() = (workState == WorkInfo.State.RUNNING && isPaused) || workState == WorkInfo.State.FAILED
 
+    val hasSpeed: Boolean
+        get() = workState == WorkInfo.State.RUNNING && !isPaused && speedBytesPerSecond > 0L
+
+    /** Remaining seconds from ETA absolute timestamp; null when unknown. */
+    fun getEtaRemainingSeconds(): Long? {
+        if (!hasEta) return null
+        val remainingMs = eta - System.currentTimeMillis()
+        return if (remainingMs > 0L) remainingMs / 1000L else 0L
+    }
+
     fun getEtaString(): CharSequence? = if (hasEta) {
         DateUtils.getRelativeTimeSpanString(
             eta,
@@ -58,6 +72,38 @@ data class DownloadItemModel(
         )
     } else {
         null
+    }
+
+    /** e.g. "1.2 MB/s". */
+    fun formatSpeed(): String? = if (hasSpeed) {
+        val kb = speedBytesPerSecond / 1024.0
+        if (kb >= 1024) {
+            String.format(java.util.Locale.US, "%.1f MB/s", kb / 1024)
+        } else {
+            String.format(java.util.Locale.US, "%.0f KB/s", kb)
+        }
+    } else null
+
+    /** Fast / Normal / Slow from measured live speed. */
+    fun speedQuality(): String? = when {
+        !hasSpeed -> null
+        speedBytesPerSecond >= SPEED_FAST_BPS -> "Fast"
+        speedBytesPerSecond < SPEED_SLOW_BPS -> "Slow"
+        else -> "Normal"
+    }
+
+    /** Clean ETA rendering "ETA 1m 20s" when known, else relative string. */
+    fun formatEta(): String? {
+        val remainingSec = getEtaRemainingSeconds() ?: return getEtaString()?.toString()
+        val h = remainingSec / 3600
+        val m = (remainingSec % 3600) / 60
+        val sec = remainingSec % 60
+        val body = when {
+            h > 0 -> "${h}h ${m}m"
+            m > 0 -> "${m}m ${sec}s"
+            else -> "${sec}s"
+        }
+        return "ETA $body"
     }
 
     fun getErrorMessage(context: Context): CharSequence? = if (error != null) {

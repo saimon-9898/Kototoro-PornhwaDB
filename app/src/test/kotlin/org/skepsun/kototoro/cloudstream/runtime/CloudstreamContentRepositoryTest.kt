@@ -29,6 +29,15 @@ class CloudstreamContentRepositoryTest {
 	}
 
 	@Test
+	fun `original titles that start with a tag are not structured locators`() {
+		val name = "[DLDSS-596] Original source title"
+		assertEquals(name, resolveCloudstreamEpisodeTitle(name, 6))
+		assertEquals("[CODE]", resolveCloudstreamEpisodeTitle("[CODE]", 6))
+		assertFalse(isCloudstreamStructuredLocator(name))
+		assertFalse(isCloudstreamStructuredLocator("[CODE]"))
+	}
+
+	@Test
 	fun `structured plugin locator is not a direct media URL`() {
 		assertEquals(true, isCloudstreamStructuredLocator("[{\"fileUrl\":\"https://video.test/a.m3u8\"}]"))
 		assertEquals(true, isCloudstreamStructuredLocator("  {\"url\":\"https://video.test/a.mp4\"}"))

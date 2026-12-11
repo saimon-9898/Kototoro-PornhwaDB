@@ -991,6 +991,7 @@ internal fun LocalTopLevelRouteContent(
     val viewModel = hiltViewModel<org.skepsun.kototoro.local.ui.LocalListViewModel>()
     val activity = LocalContext.current as? androidx.activity.ComponentActivity
     var pendingRemoveSelection by remember { mutableStateOf<Set<Long>?>(null) }
+    var showInlineFilters by remember { mutableStateOf(false) }
 
     DisposableEffect(appRouter) {
         onContextualMenuActionsChanged(
@@ -1019,7 +1020,8 @@ internal fun LocalTopLevelRouteContent(
                                 org.skepsun.kototoro.R.string.filter,
                                 org.skepsun.kototoro.R.drawable.ic_filter_menu,
                             ) {
-                                appRouter.showFilterSheet()
+                                // Filters + sorting render inline on this page, not a separate screen.
+                                showInlineFilters = !showInlineFilters
                             },
                         )
                     }
@@ -1040,6 +1042,25 @@ internal fun LocalTopLevelRouteContent(
                     ownerRoute = TOP_BAR_OWNER_LOCAL,
                     actions = emptyList(),
                 ),
+            )
+        }
+    }
+
+    if (showInlineFilters) {
+        // LocalListViewModel extends RemoteListViewModel, which exposes its coordinator.
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .heightIn(min = 240.dp, max = 560.dp),
+        ) {
+            org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
+                filter = viewModel.filterCoordinator,
+                isEmbedded = true,
+                onDismiss = { showInlineFilters = false },
+                onOpenTagCatalog = { groupTitle, excludeMode ->
+                    appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
+                },
             )
         }
     }
