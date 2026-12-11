@@ -66,3 +66,12 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
    `AppContentListRoute` instead of `appRouter.showFilterSheet()` `showComposeModal`. Sort order,
    tag/genre, saved filters render in-page; any fields a source doesn't provide remain absent
    (CloudStream has no provider filter API; source sections come from `mainPage`).
+
+## Final build + APK (GitHub, commit 9f559e0)
+- `verify-branch` **success** (`assembleDebug`, `app:testDebugUnitTest`, APK artifact).
+- APK artifact `Kototoro-debug-arm64-v8a` (id 16574746723, ~172 MB zip) downloaded + unpacked.
+- Local APK: `/data/data/com.termux/files/home/animez-apks/app-arm64-v8a-debug.apk`
+  (`app-arm64-v8a-debug.apk`, arm64-v8a debug; original `app-arm64-v8a-debug.apk` in `unpacked/`).
+- Zip: `/data/data/com.termux/files/home/animez-apks/Kototoro-debug-arm64-v8a.zip`.
+- Also `pornhwadb-test-reports`. Run URL id 48884133737.
+- Broken `931633b` accidental insertions corrected + superseded by `9f559e0`; final tree clean.
