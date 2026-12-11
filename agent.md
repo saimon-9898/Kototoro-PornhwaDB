@@ -44,3 +44,9 @@ also exist; `verify-branch` chosen for PR verification.
 ## Boundary
 Provider (crepo `.cs3`) can't rename app string, can't add app filter UI, can't render download
 speed/ETA; app-side implemented here. CloudStream has no provider filter/sort hooks.
+
+## Final verification
+- Commit `0af031b` pushed to `feat/cloudstream-filters-downloads-rename` (features + agent.md).
+- GitHub `verify-branch` **success**: `assembleDebug` + unit tests + APK artifact.
+- Scratch-only Gradle workarounds reverted; only feature files + agent.md committed.
+- Provider side **crepo JavGuru 26 / Javseen 13 / Javtiful 9** published; SexTB 26; both CIs green.
