@@ -1038,7 +1038,15 @@ internal fun resolveCloudstreamEpisodeTitle(name: String?, episodeNumber: Int): 
 }
 
 internal fun isCloudstreamStructuredLocator(value: String): Boolean {
-    return value.trimStart().let { it.startsWith('[') || it.startsWith('{') }
+    val trimmed = value.trim()
+    if (trimmed.isEmpty()) return false
+    return when (trimmed.first()) {
+        // Real serialized locators are JSON containing quoted keys/values; titles that
+        // merely start with a tag like "[CODE] Title" are ordinary display names.
+        '[' -> trimmed.last() == ']' && trimmed.contains('"') && trimmed.contains('{')
+        '{' -> trimmed.last() == '}' && trimmed.contains('"')
+        else -> false
+    }
 }
 
 internal fun shouldResolveCloudstreamPlaybackLocator(

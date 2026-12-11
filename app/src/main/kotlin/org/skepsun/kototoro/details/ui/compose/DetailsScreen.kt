@@ -1333,7 +1333,15 @@ private fun DetailsScreenContent(
                                     isTemporaryReadOnly = isTemporaryReadOnly,
                                     isWorkDetails = isWorkDetails,
                                     sharedElementKey = sharedElementKey,
-                                    pendingTagSearch = { detailsScreenState.setPendingTagSearch(it) },
+                                    pendingTagSearch = { tag ->
+                                        if (tag.key.startsWith("http://") || tag.key.startsWith("https://")) {
+                                            // Profile / cup-size / tagged URL match: open directly,
+                                            // no extra SearchTargetDialog.
+                                            handleActionClick(DetailsAction.SearchTagOnSource(tag))
+                                        } else {
+                                            detailsScreenState.setPendingTagSearch(tag)
+                                        }
+                                    },
                                     pendingAuthorSearch = { author, source ->
                                         detailsScreenState.setPendingAuthorSearch(PendingAuthorSearch(author = author, source = source))
                                     },
@@ -1523,7 +1531,15 @@ private fun DetailsScreenContent(
                                 isTemporaryReadOnly = isTemporaryReadOnly,
                                 isWorkDetails = isWorkDetails,
                                 sharedElementKey = sharedElementKey,
-                                pendingTagSearch = { detailsScreenState.setPendingTagSearch(it) },
+                                pendingTagSearch = { tag ->
+                                        if (tag.key.startsWith("http://") || tag.key.startsWith("https://")) {
+                                            // Profile / cup-size / tagged URL match: open directly,
+                                            // no extra SearchTargetDialog.
+                                            handleActionClick(DetailsAction.SearchTagOnSource(tag))
+                                        } else {
+                                            detailsScreenState.setPendingTagSearch(tag)
+                                        }
+                                    },
                                 pendingAuthorSearch = { author, source ->
                                     detailsScreenState.setPendingAuthorSearch(PendingAuthorSearch(author = author, source = source))
                                 },

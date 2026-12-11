@@ -50,3 +50,19 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
 - GitHub `verify-branch` **success**: `assembleDebug` + unit tests + APK artifact.
 - Scratch-only Gradle workarounds reverted; only feature files + agent.md committed.
 - Provider side **crepo JavGuru 26 / Javseen 13 / Javtiful 9** published; SexTB 26; both CIs green.
+
+## Follow-up corrections (2026-12-12)
+1. **Tag clicks** (`DetailsScreen`, both callsites): if `ContentTag.key` is `http(s)`, dispatch
+   `DetailsAction.SearchTagOnSource` **directly** instead of opening `SearchTargetDialog`; non-URL
+   tags keep dialog. Backs `AppRouter.openTagSource`. Requires provider to emit matching rec;
+   `actressProfileUrl` matches `Actress:<name>`, name-matched rec (`G-Cup`→cup-size), tag title.
+2. **Episode titles**: `isCloudstreamStructuredLocator` overly broad (`startsWith('[')` swallowed
+   `[CODE] Title`). Tightened: serialized JSON only — `{…}` quoted obj or `[{…}]` quoted array;
+   legitimate `[CODE] Title`, `[CODE]`, `Finale` preserved. `resolveCloudstreamEpisodeTitle`
+   returns original source name. Regression tests added (`original titles that start with a tag…`;
+   `[CODE]`, `[CODE] Title`, `[CODE] Title`; existing serialized locator tests kept).
+3. **Filter + sorting in-place** (`MainShellScene`, source list page): filter action toggles an
+   inline `FilterSheetRoute(isEmbedded=true, onDismiss=..., onOpenTagCatalog=...)`, rendered above
+   `AppContentListRoute` instead of `appRouter.showFilterSheet()` `showComposeModal`. Sort order,
+   tag/genre, saved filters render in-page; any fields a source doesn't provide remain absent
+   (CloudStream has no provider filter API; source sections come from `mainPage`).

@@ -991,6 +991,7 @@ internal fun LocalTopLevelRouteContent(
     val viewModel = hiltViewModel<org.skepsun.kototoro.local.ui.LocalListViewModel>()
     val activity = LocalContext.current as? androidx.activity.ComponentActivity
     var pendingRemoveSelection by remember { mutableStateOf<Set<Long>?>(null) }
+    var showInlineFilters by remember { mutableStateOf(false) }
 
     DisposableEffect(appRouter) {
         onContextualMenuActionsChanged(
@@ -1019,7 +1020,8 @@ internal fun LocalTopLevelRouteContent(
                                 org.skepsun.kototoro.R.string.filter,
                                 org.skepsun.kototoro.R.drawable.ic_filter_menu,
                             ) {
-                                appRouter.showFilterSheet()
+                                // Filters + sorting render inline on this page, not a separate screen.
+                                showInlineFilters = !showInlineFilters
                             },
                         )
                     }
@@ -1041,6 +1043,27 @@ internal fun LocalTopLevelRouteContent(
                     actions = emptyList(),
                 ),
             )
+        }
+    }
+
+    if (showInlineFilters) {
+        val filterOwner = activity as? FilterCoordinator.Owner
+        if (filterOwner != null) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .heightIn(min = 240.dp, max = 560.dp),
+            ) {
+                org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
+                    filter = filterOwner.filterCoordinator,
+                    isEmbedded = true,
+                    onDismiss = { showInlineFilters = false },
+                    onOpenTagCatalog = { groupTitle, excludeMode ->
+                        appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
+                    },
+                )
+            }
         }
     }
 
@@ -1149,6 +1172,27 @@ internal fun SuggestionsTopLevelRouteContent(
     DisposableEffect(Unit) {
         onDispose {
             onExploreSourceSelectionTopBarChanged(RouteScopedTopBarOverrideState(TOP_BAR_OWNER_SUGGESTIONS, null))
+        }
+    }
+
+    if (showInlineFilters) {
+        val filterOwner = activity as? FilterCoordinator.Owner
+        if (filterOwner != null) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .heightIn(min = 240.dp, max = 560.dp),
+            ) {
+                org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
+                    filter = filterOwner.filterCoordinator,
+                    isEmbedded = true,
+                    onDismiss = { showInlineFilters = false },
+                    onOpenTagCatalog = { groupTitle, excludeMode ->
+                        appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
+                    },
+                )
+            }
         }
     }
 
@@ -1374,6 +1418,27 @@ internal fun UpdatedTopLevelRouteContent(
             )
         } else {
             onExploreSourceSelectionTopBarChanged(RouteScopedTopBarOverrideState(TOP_BAR_OWNER_UPDATED, null))
+        }
+    }
+
+    if (showInlineFilters) {
+        val filterOwner = activity as? FilterCoordinator.Owner
+        if (filterOwner != null) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .heightIn(min = 240.dp, max = 560.dp),
+            ) {
+                org.skepsun.kototoro.filter.ui.sheet.FilterSheetRoute(
+                    filter = filterOwner.filterCoordinator,
+                    isEmbedded = true,
+                    onDismiss = { showInlineFilters = false },
+                    onOpenTagCatalog = { groupTitle, excludeMode ->
+                        appRouter.showTagsCatalogSheet(excludeMode = excludeMode, groupTitle = groupTitle)
+                    },
+                )
+            }
         }
     }
 
