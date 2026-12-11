@@ -1,0 +1,46 @@
+# agent.md — Animez (Kotoro) app work log
+
+App repo `saimon-9898/animez` (formerly kotoro-dev / Kototoro). Supervisor + implementer notes.
+
+## This round (CloudStream filters, downloads, rename)
+Branch `feat/cloudstream-filters-downloads-rename`. CI `verify-branch` on `feat/**`
+(full `assembleDebug`, JVM tests, APK artifact); `debug-build` + `nightly` + `release`
+also exist; `verify-branch` chosen for PR verification.
+
+### Changes
+1. `app/src/main/res/values/strings.xml`: `details_related_works` `Related works` →
+   `🌊এই মাগীর ভিডিও💦`. `related_works` (Related Works) untouched. Weblate-managed;
+   default `values` only. (Provider section header is rendered by app; providers can't rename.)
+2. `cloudstream/runtime/CloudstreamContentRepository.kt`:
+   - `actressProfileUrl` `ACTRESS_TAG_PREFIX="Actress:"` matching tag→rec; extended fallback
+     matching rec name == tag (cup-size, tag, name). Requires providers to emit `Actress: <name>`
+     recommendation + plain `<name>` tag. Crepo JavGuru v26; Javseen/Javtiful/SexTB conform.
+   - `sortOrders` + `RELEVANCE, ALPHABETICAL, ALPHABETICAL_DESC, RATING, RATING_ASC`;
+     `applySort`. `filterCapabilities +isMultipleTagsSupported`. `getFilterOptions` already
+     exposes `mainPage` sections `cloudstream-section:N`; `loadMainPage` `selectedSectionIndex`.
+     **CloudStream plugins have no provider filter/sort API.**
+3. `download/ui/dialog/DownloadDialogViewModel.kt`:
+   - `VideoFileOption +speedQuality`. Size: MP4 `probeSize`, HLS `probeHlsSize`
+     (BANDWIDTH×duration / sampled segments, `Est.`), other `probeSize`; `probeSpeedQuality`
+     Fast ≥1.5MB/s Normal ≥400KB/s else Slow; `probeThroughput` 256KB Range probe; HLS uses
+     first segment; `hlsSegmentUrls`, `firstHlsSegmentUrl`. `MAX_DESCRIBED_FILES=12`.
+4. `download/domain/DownloadState.kt`: `speedBytesPerSecond`, `DATA_SPEED`, `getSpeed`.
+5. `download/ui/worker/DownloadWorker.kt`:
+   `transferSamples`, `transferSpeedBytesPerSecond`, `onTransferBytes`, `SPEED_WINDOW_MS=3000`;
+   instrument `downloadDirectVideo`, `downloadHls`; `publishState` inject speed when
+   `isParticularProgress`. ETA pre-existing `RealtimeEtaEstimator`. Supports HLS + progressive.
+6. `download/ui/list/DownloadItemModel.kt` + `DownloadsViewModel.kt` + `DownloadsScreen.kt`:
+   `formatSpeed`, `speedQuality`, `formatEta`, `hasSpeed`, `getEtaRemainingSeconds`;
+   render **speed · Fast/Slow/Normal · ETA**. Applies to any source/plugin.
+
+## Build notes (local Termux, scratch only — NOT committed)
+- `sh gradlew` (no `/usr/bin/env`); `sdk.dir=~/android-sdk`; `JAVA_HOME` JDK17 (Termux, not
+  Temurin); `--no-daemon --no-watch-fs`. Local blockers worked around in scratch only:
+  `gradle-daemon-jvm.properties` removed (pins Adoptium 17 → `SystemInfo` `getArchitecture`
+  failure; `SystemInfo` `enabled=false`); `foojay-resolver-convention` removed; then restored
+  for commit. **GitHub Actions (`ubuntu-latest`, Temurin 17) is authoritative.**
+- Compile target `:app:compileDebugKotlin`; full `assembleDebug` in CI.
+
+## Boundary
+Provider (crepo `.cs3`) can't rename app string, can't add app filter UI, can't render download
+speed/ETA; app-side implemented here. CloudStream has no provider filter/sort hooks.

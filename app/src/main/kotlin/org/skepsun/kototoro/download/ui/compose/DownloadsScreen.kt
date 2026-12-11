@@ -361,7 +361,13 @@ fun DownloadItemRow(
                         val detailsText = when {
                             item.isPaused -> item.getErrorMessage(context)?.toString() ?: ""
                             item.isStuck -> stringResource(R.string.stuck)
-                            else -> item.getEtaString()?.toString() ?: ""
+                            else -> {
+                                // Live speed + Fast/Slow + ETA; shows whatever is known.
+                                val speed = item.formatSpeed()
+                                val quality = item.speedQuality()
+                                val eta = item.formatEta()
+                                listOfNotNull(speed, quality, eta).joinToString(" · ")
+                            }
                         }
                         if (detailsText.isNotEmpty()) {
                             Text(

@@ -58,6 +58,8 @@ data class VideoFileOption(
     val resolution: Int?,
     val durationMs: Long?,
     val sizeBytes: Long?,
+    /** Fast / Normal / Slow, measured with a short throughput probe when possible. */
+    val speedQuality: String? = null,
 )
 
 @HiltViewModel
@@ -362,13 +364,24 @@ class DownloadDialogViewModel @Inject constructor(
         }
         val headers = candidate.headers.orEmpty()
         val durationMs = if (kind == "HLS") probeHls(candidate.url, headers) else null
-        val sizeBytes = if (kind == "MP4") probeSize(candidate.url, headers) else null
+        val sizeBytes = when (kind) {
+            "MP4" -> probeSize(candidate.url, headers)
+            "HLS" -> probeHlsSize(candidate.url, headers, durationMs)
+            else -> probeSize(candidate.url, headers)
+        }
+        // Estimated size: MP4 is exact when Content-Length is present; HLS is an
+        // estimate from BANDWIDTH x duration (or sampled segment); others best-effort.
+        val speedQuality = probeSpeedQuality(candidate.url, kind, headers)
+        val sizeIsEstimate = kind == "HLS" || kind != "MP4"
         val label = buildString {
             append(candidate.title.trim().ifEmpty { kind })
             resolution?.let { append(" · ").append(it).append('p') }
             append(" · ").append(kind)
             durationMs?.let { append(" · ").append(formatDuration(it)) }
-            sizeBytes?.let { append(" · ").append(formatSize(it)) }
+            sizeBytes?.let {
+                append(if (sizeIsEstimate) " · Est. " else " · ").append(formatSize(it))
+            }
+            speedQuality?.let { append(" · ").append(it) }
         }
         return VideoFileOption(
             key = candidate.title.trim(),
@@ -377,6 +390,7 @@ class DownloadDialogViewModel @Inject constructor(
             resolution = resolution,
             durationMs = durationMs,
             sizeBytes = sizeBytes,
+            speedQuality = speedQuality,
         )
     }
 
@@ -422,6 +436,111 @@ class DownloadDialogViewModel @Inject constructor(
         return (durations.sum() * 1000).toLong()
     }
 
+    /**
+     * Estimated total size for an HLS stream: BANDWIDTH (or AVERAGE-BANDWIDTH) x
+     * total duration when a master playlist advertises it; otherwise sample the
+     * first segment's Content-Length and scale by segment count.
+     */
+    private suspend fun probeHlsSize(url: String, headers: Map<String, String>, durationMs: Long?): Long? = runCatching {
+        var playlist = httpText(url, headers) ?: return null
+        if (durationMs == null || durationMs <= 0L) return null
+        val durationSec = durationMs / 1000.0
+        if (playlist.contains("#EXT-X-STREAM-INF")) {
+            val streamInf = playlist.lineSequence().firstOrNull { it.startsWith("#EXT-X-STREAM-INF") }.orEmpty()
+            val bandwidth = Regex("""AVERAGE-BANDWIDTH=(\d+)""").find(streamInf)?.groupValues?.get(1)?.toLongOrNull()
+                ?: Regex("""BANDWIDTH=(\d+)""").find(streamInf)?.groupValues?.get(1)?.toLongOrNull()
+            if (bandwidth != null && bandwidth > 0L) {
+                return (durationSec * bandwidth / 8.0).toLong()
+            }
+            val variant = playlist.lineSequence()
+                .dropWhile { !it.startsWith("#EXT-X-STREAM-INF") }
+                .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+                ?.trim() ?: return null
+            val variantUrl = runCatching { URI(url).resolve(variant).toString() }.getOrNull() ?: return null
+            playlist = httpText(variantUrl, headers) ?: return null
+        }
+        // Sample first segment size x segment count (uniform segments assumption).
+        val segmentUrls = hlsSegmentUrls(url, playlist)
+        if (segmentUrls.isEmpty()) return null
+        val firstLen = probeSize(segmentUrls.first(), headers) ?: return null
+        return firstLen * segmentUrls.size
+    }.getOrNull()
+
+    /** Resolve segment URLs from an (already-fetched) media playlist. */
+    private fun hlsSegmentUrls(baseUrl: String, playlist: String): List<String> {
+        val out = mutableListOf<String>()
+        val lines = playlist.lineSequence().map { it.trim() }.toList()
+        for (i in lines.indices) {
+            val line = lines[i]
+            if (line.isEmpty() || line.startsWith("#")) continue
+            if (!lines.take(i).any { it.startsWith("#EXTINF") }) continue
+            runCatching { URI(baseUrl).resolve(line).toString() }.getOrNull()?.let { out.add(it) }
+        }
+        return out.ifEmpty {
+            lines.filter { it.endsWith(".ts") || it.endsWith(".aac") || it.endsWith(".mp4") || it.contains(".ts?") }
+                .mapNotNull { runCatching { URI(baseUrl).resolve(it).toString() }.getOrNull() }
+        }
+    }
+
+    /** First media segment URL from a (possibly master) HLS playlist. */
+    private suspend fun firstHlsSegmentUrl(url: String, headers: Map<String, String>): String? {
+        var playlist = httpText(url, headers) ?: return null
+        var baseUrl = url
+        if (playlist.contains("#EXT-X-STREAM-INF")) {
+            val variant = playlist.lineSequence()
+                .dropWhile { !it.startsWith("#EXT-X-STREAM-INF") }
+                .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+                ?.trim() ?: return null
+            val variantUrl = runCatching { URI(url).resolve(variant).toString() }.getOrNull() ?: return null
+            playlist = httpText(variantUrl, headers) ?: return null
+            baseUrl = variantUrl
+        }
+        val lines = playlist.lineSequence().map { it.trim() }.toList()
+        for (i in lines.indices) {
+            val line = lines[i]
+            if (line.isEmpty() || line.startsWith("#")) continue
+            if (lines.take(i).any { it.startsWith("#EXTINF") }) {
+                return runCatching { URI(baseUrl).resolve(line).toString() }.getOrNull()
+            }
+        }
+        return null
+    }
+
+    /** Fast / Normal / Slow from a short bounded throughput probe. */
+    private suspend fun probeSpeedQuality(url: String, kind: String, headers: Map<String, String>): String? {
+        val probeUrl = if (kind == "HLS") firstHlsSegmentUrl(url, headers) ?: return null else url
+        val bytesPerSecond = probeThroughput(probeUrl, headers) ?: return null
+        return when {
+            bytesPerSecond >= SPEED_FAST_BPS -> "Fast"
+            bytesPerSecond < SPEED_SLOW_BPS -> "Slow"
+            else -> "Normal"
+        }
+    }
+
+    /** Measure approximate throughput reading up to PROBE_BYTES with a Range request. */
+    private suspend fun probeThroughput(url: String, headers: Map<String, String>): Long? = runCatching {
+        val request = Request.Builder().url(url).apply {
+            headers.forEach { (name, value) -> header(name, value) }
+            header("Range", "bytes=0-${PROBE_BYTES - 1}")
+        }.get().build()
+        val startedNs = System.nanoTime()
+        httpClient.newCall(request).await().use { response ->
+            if (!response.isSuccessful && response.code != 206) return null
+            val body = response.body
+            val buf = okio.Buffer()
+            var readTotal = 0L
+            val source = body.source()
+            while (readTotal < PROBE_BYTES) {
+                val n = source.read(buf, PROBE_BYTES - readTotal)
+                if (n == -1L) break
+                buf.clear()
+                readTotal += n
+            }
+            val elapsedNs = (System.nanoTime() - startedNs).coerceAtLeast(1L)
+            if (readTotal <= 0L) null else readTotal * 1_000_000_000L / elapsedNs
+        }
+    }.getOrNull()
+
     /** Total size from a HEAD request; null when the server does not report it. */
     private suspend fun probeSize(url: String, headers: Map<String, String>): Long? = runCatching {
         val request = Request.Builder().url(url).apply {
@@ -465,5 +584,8 @@ class DownloadDialogViewModel @Inject constructor(
 
     private companion object {
         const val MAX_DESCRIBED_FILES = 12
+        const val PROBE_BYTES = 256 * 1024L
+        const val SPEED_FAST_BPS = 1_500_000L   // ~1.5 MB/s
+        const val SPEED_SLOW_BPS = 400_000L     // ~400 KB/s
     }
 }

@@ -211,6 +211,28 @@ class DownloadWorker @AssistedInject constructor(
     private val etaEstimator = RealtimeEtaEstimator()
     private val notificationThrottler = Throttler(400)
 
+    // ---- live transfer speed (bytes/sec), sampled from a short sliding window
+    private val transferSamples = ArrayDeque<Pair<Long, Long>>()
+    @Volatile
+    private var transferSpeedBytesPerSecond: Long = 0L
+
+    private fun onTransferBytes(cumulativeTotalBytes: Long) {
+        val nowMs = System.currentTimeMillis()
+        transferSamples.addLast(nowMs to cumulativeTotalBytes)
+        while (transferSamples.size >= 2 && transferSamples.first().first < nowMs - SPEED_WINDOW_MS) {
+            transferSamples.removeFirst()
+        }
+        if (transferSamples.size >= 2) {
+            val first = transferSamples.first()
+            val last = transferSamples.last()
+            val dtMs = last.first - first.first
+            val dBytes = last.second - first.second
+            if (dtMs > 0L && dBytes >= 0L) {
+                transferSpeedBytesPerSecond = dBytes * 1000L / dtMs
+            }
+        }
+    }
+
     private suspend fun resolveExecutionContext(executionManga: Content): DownloadExecutionContext {
         val displayMangaId = task.displayMangaId
             ?: mangaDataRepository.findDisplayContentById(executionManga.id, withChapters = false)?.id
@@ -2109,6 +2131,7 @@ class DownloadWorker @AssistedInject constructor(
                         if (read == -1L) break
                         sink.write(buffer, read)
                         written += read
+                        onTransferBytes(written)
                         if (totalBytes > 0) {
                             if (written - lastNotify >= 256 * 1024) {
                                 lastNotify = written
@@ -2234,6 +2257,7 @@ class DownloadWorker @AssistedInject constructor(
                     val decrypted = bytes ?: throw IOException("HLS segment ${indexed.index} failed")
                     sink.write(decrypted)
                     writtenTotal += decrypted.size.toLong()
+                    onTransferBytes(writtenTotal)
                     if (indexed.index < 3 || indexed.index == total - 1) {
                         android.util.Log.d(
                             "DownloadWorker",
@@ -2539,7 +2563,10 @@ class DownloadWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun publishState(state: DownloadState) {
+    private suspend fun publishState(incomingState: DownloadState) {
+        val state = incomingState.copy(
+            speedBytesPerSecond = if (incomingState.isParticularProgress) transferSpeedBytesPerSecond else 0L,
+        )
         val previousState = currentState
         lastPublishedState = state
         if (previousState.isParticularProgress && state.isParticularProgress) {
@@ -2938,6 +2965,8 @@ class DownloadWorker @AssistedInject constructor(
     }
 
     private companion object {
+
+        private const val SPEED_WINDOW_MS = 3000L
 
         const val MAX_RETRY_DELAY = 7_200_000L // 2 hours
         const val TAG = "download"

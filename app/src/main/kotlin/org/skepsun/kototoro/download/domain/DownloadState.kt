@@ -22,6 +22,7 @@ data class DownloadState(
     val totalPages: Int = 0,
     val currentPage: Int = 0,
     val eta: Long = -1L,
+    val speedBytesPerSecond: Long = 0L,
     val isStuck: Boolean = false,
     val localContent: LocalContent? = null,
     val downloadedChapters: Int = 0,
@@ -49,6 +50,7 @@ data class DownloadState(
         .putInt(DATA_MAX, max)
         .putInt(DATA_PROGRESS, progress)
         .putLong(DATA_ETA, eta)
+        .putLong(DATA_SPEED, speedBytesPerSecond)
         .putBoolean(DATA_STUCK, isStuck)
         .putLong(DATA_TIMESTAMP, timestamp)
         .putString(DATA_ERROR, errorMessage)
@@ -68,6 +70,7 @@ data class DownloadState(
         private const val DATA_PROGRESS = "progress"
         private const val DATA_CHAPTERS = "chapter_cnt"
         private const val DATA_ETA = "eta"
+        private const val DATA_SPEED = "speed_bps"
         private const val DATA_STUCK = "stuck"
         const val DATA_TIMESTAMP = "timestamp"
         private const val DATA_ERROR = "error"
@@ -95,6 +98,8 @@ data class DownloadState(
         fun getProgress(data: Data): Int = data.getInt(DATA_PROGRESS, 0)
 
         fun getEta(data: Data): Long = data.getLong(DATA_ETA, -1L)
+
+        fun getSpeed(data: Data): Long = data.getLong(DATA_SPEED, 0L)
 
         fun isStuck(data: Data): Boolean = data.getBoolean(DATA_STUCK, false)
 

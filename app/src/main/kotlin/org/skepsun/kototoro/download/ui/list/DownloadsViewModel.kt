@@ -295,6 +295,7 @@ class DownloadsViewModel @Inject constructor(
             max = DownloadState.getMax(workData),
             progress = DownloadState.getProgress(workData),
             eta = DownloadState.getEta(workData),
+            speedBytesPerSecond = DownloadState.getSpeed(workData),
             isStuck = DownloadState.isStuck(workData),
             timestamp = DownloadState.getTimestamp(workData),
             chaptersDownloaded = DownloadState.getDownloadedChapters(workData),

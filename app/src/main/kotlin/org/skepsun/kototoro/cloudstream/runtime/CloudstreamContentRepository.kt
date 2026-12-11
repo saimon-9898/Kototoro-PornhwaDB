@@ -75,12 +75,19 @@ class CloudstreamContentRepository(
 
     override val listPagingMode: ContentRepository.ListPagingMode = ContentRepository.ListPagingMode.PAGE_INDEX
 
-    override val sortOrders: Set<SortOrder> = setOf(SortOrder.RELEVANCE)
+    override val sortOrders: Set<SortOrder> = setOf(
+        SortOrder.RELEVANCE,
+        SortOrder.ALPHABETICAL,
+        SortOrder.ALPHABETICAL_DESC,
+        SortOrder.RATING,
+        SortOrder.RATING_ASC,
+    )
 
     override var defaultSortOrder: SortOrder = SortOrder.RELEVANCE
 
     override val filterCapabilities: ContentListFilterCapabilities = ContentListFilterCapabilities(
         isSearchSupported = true,
+        isMultipleTagsSupported = true,
     )
 
     override suspend fun getList(offset: Int, order: SortOrder?, filter: ContentListFilter?): List<Content> {
@@ -92,7 +99,7 @@ class CloudstreamContentRepository(
         )
         if (query.isBlank()) {
             if (source.api.hasMainPage) {
-                return loadMainPage(offset, filter)
+                return applySort(loadMainPage(offset, filter), order)
             }
             Log.d(
                 TAG,
@@ -113,9 +120,19 @@ class CloudstreamContentRepository(
             "search result source=${source.displayName} query=$query page=$page items=${result.items.size} " +
                 "hasNext=${result.hasNext}",
         )
-        return result.items.map { item ->
-            item.toKotoContent(source)
-        }
+        return applySort(result.items.map { item -> item.toKotoContent(source) }, order)
+    }
+
+    /**
+     * CloudStream exposes no provider sort API; apply source-agnostic ordering to
+     * whatever the provider returned. Unknown/RELEVANCE leaves provider order.
+     */
+    private fun applySort(items: List<Content>, order: SortOrder?): List<Content> = when (order) {
+        SortOrder.ALPHABETICAL -> items.sortedBy { it.title.lowercase() }
+        SortOrder.ALPHABETICAL_DESC -> items.sortedByDescending { it.title.lowercase() }
+        SortOrder.RATING -> items.sortedByDescending { it.rating }
+        SortOrder.RATING_ASC -> items.sortedBy { it.rating }
+        else -> items
     }
 
     override suspend fun getDetailsImpl(manga: Content): Content {
@@ -199,11 +216,18 @@ class CloudstreamContentRepository(
      * the tag opens the profile instead of searching the bare name.
      */
     private fun actressProfileUrl(response: LoadResponse, tag: String): String? {
-        return response.recommendations.orEmpty().firstOrNull { recommendation ->
-            val name = recommendation.name
+        val recommendations = response.recommendations.orEmpty()
+        val wanted = tag.trim()
+        val match = recommendations.firstOrNull { recommendation ->
+            val name = recommendation.name.trim()
             name.startsWith(ACTRESS_TAG_PREFIX, ignoreCase = true) &&
-                name.substring(ACTRESS_TAG_PREFIX.length).trim().equals(tag, ignoreCase = true)
-        }?.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                name.substring(ACTRESS_TAG_PREFIX.length).trim().equals(wanted, ignoreCase = true)
+        } ?: recommendations.firstOrNull { recommendation ->
+            // Cup-size, tag, or name-matched recommendation shares the tag title
+            // (e.g. provider-emitted "G-Cup" pill -> /cup-size/g/ listing).
+            recommendation.name.trim().equals(wanted, ignoreCase = true)
+        }
+        return match?.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
     }
 
     override suspend fun getFilterOptions(): ContentListFilterOptions {
