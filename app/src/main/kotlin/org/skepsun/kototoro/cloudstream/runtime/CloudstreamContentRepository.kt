@@ -1057,8 +1057,8 @@ internal fun resolveCloudstreamEpisodeTitle(name: String?, episodeNumber: Int): 
  * Signed CDN URLs commonly carry `e=<epochSeconds>` (or `exp=`/`expires=`) expiry.
  * True when such an expiry exists and has passed. No expiry param -> false.
  */
-internal fun isCloudstreamLinkExpired(urlString: String): Boolean {
-    val url = urlString.toHttpUrlOrNull() ?: return false
+internal fun String.isCloudstreamLinkExpired(): Boolean {
+    val url = toHttpUrlOrNull() ?: return false
     val nowSec = System.currentTimeMillis() / 1000L
     for (param in listOf("e", "exp", "expires", "expiry")) {
         val raw = url.queryParameter(param) ?: continue
