@@ -75,3 +75,13 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
 - Zip: `/data/data/com.termux/files/home/animez-apks/Kototoro-debug-arm64-v8a.zip`.
 - Also `pornhwadb-test-reports`. Run URL id 48884133737.
 - Broken `931633b` accidental insertions corrected + superseded by `9f559e0`; final tree clean.
+
+## Filter on actress profile (round 3)
+- `AppRouter.showFilterSheet()` now renders `FilterSheetRoute` as a half-height anchored sheet
+  (88% height, rounded top, scrim, tap-outside dismiss) over the current page instead of a
+  full-screen modal, so filter + sorting happen in place on the actress profile. Sort order
+  available because `CloudstreamContentRepository.sortOrders` is populated. Filters list what
+  the source provides (tags/sections/state/type/...); empty source = empty chips.
+- `MainShellScene` inline panel uses `viewModel.filterCoordinator` (LocalListViewModel extends
+  RemoteListViewModel which exposes it), not the host Activity.
+- APK `ae8cc60` built (older set); new commit builds next.
