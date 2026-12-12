@@ -1138,6 +1138,7 @@ internal fun DetailsDockActionButton(
 sealed interface DetailsAction {
     data object OpenCover : DetailsAction
     data class OpenContent(val content: Content) : DetailsAction
+    data class ReloadContentInPlace(val content: Content) : DetailsAction
     data class OpenSource(val source: ContentSource) : DetailsAction
     data class OpenTrackingDiscover(
         val service: ScrobblerService,

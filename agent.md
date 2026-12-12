@@ -98,3 +98,17 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
 - APK `b3f7a06`: verify-branch success (run 48899808832), artifact downloaded to
   `~/animez-apks/animez-b3f7a06.apk` + `/sdcard/Download/animez-b3f7a06.apk`.
   Compile fix: String.isCloudstreamLinkExpired extension (was top-level fn).
+
+## Round 7: actress profile Videos header controls + video page click
+- Screenshot-verified layout: "Videos (144)" header row has empty right side (red-marked).
+  ActressProfileSection now renders Filter (toggle) + Sort (dropdown) chips on that row:
+  Filter expands Filter/Sort chip groups in place; Sort menu has instant local sorts
+  (source/title/date) plus provider Sort: options. Selecting a provider filter/sort reloads
+  the profile IN PLACE via new DetailsAction.ReloadContentInPlace ->
+  DetailsViewModel.loadContentInPlace (same manga id, filtered url+publicUrl, chapters=null,
+  currentLoadIntentOverride=ContentIntent.of(content), doLoad(force=true)); no new page push.
+- Poster tap now opens the video's own details page (Content built from chapter url/title/
+  poster, same source/tags) via OpenContent, instead of openVideo(player) directly. The video
+  page keeps the existing Play/download server selection.
+- Playback root cause still open: on-device diag pre-v28 shows all mirrors none; v28 diag
+  stages (redirSame/targetEmpty/packMiss:code...) pending user reproduction on MIDA-893.

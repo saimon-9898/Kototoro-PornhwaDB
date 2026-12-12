@@ -129,7 +129,9 @@ import org.skepsun.kototoro.download.ui.dialog.DownloadDialogViewModel
 import org.skepsun.kototoro.download.ui.compose.DownloadDialog
 import org.skepsun.kototoro.download.ui.worker.DownloadStartedObserver
 import org.skepsun.kototoro.list.ui.model.ContentListModel
+import org.skepsun.kototoro.cloudstream.runtime.CloudstreamMetadataCodec
 import org.skepsun.kototoro.parsers.model.Content
+import org.skepsun.kototoro.parsers.model.ContentChapter
 import org.skepsun.kototoro.parsers.model.ContentSource
 import org.skepsun.kototoro.parsers.model.ContentTag
 import org.skepsun.kototoro.parsers.model.ContentType
@@ -321,7 +323,23 @@ internal fun DetailsScrollableContent(
                 },
                 outerHorizontalPadding = outerHorizontalPadding,
                 onFilterClick = { item ->
-                    onActionClick(DetailsAction.OpenContent(item.toContentWithOverride()))
+                    // Same page: reload this profile with the filter/sort query instead of
+                    // pushing a new details page. Both urls change so intent resolution
+                    // fetches remote instead of returning the cached unfiltered row.
+                    onActionClick(
+                        DetailsAction.ReloadContentInPlace(
+                            cloudstreamProfile.copy(
+                                url = item.manga.publicUrl,
+                                publicUrl = item.manga.publicUrl,
+                                chapters = null,
+                            ),
+                        ),
+                    )
+                },
+                onVideoClick = { chapter ->
+                    onActionClick(
+                        DetailsAction.OpenContent(chapter.toVideoContent(cloudstreamProfile)),
+                    )
                 },
             )
         }
@@ -399,6 +417,24 @@ internal fun TemporaryDetailsReadOnlyNotice(
             style = MaterialTheme.typography.bodySmall,
         )
     }
+}
+
+/**
+ * Build the standalone video page for one profile video: same source/tags as the profile,
+ * but addressed by the video's own url so details loads its servers for play/download.
+ */
+private fun ContentChapter.toVideoContent(profile: Content): Content {
+	val poster = CloudstreamMetadataCodec.decodeEpisode(sourceData)?.posterUrl
+	return profile.copy(
+		id = id,
+		title = title?.takeIf { it.isNotBlank() } ?: profile.title,
+		url = url,
+		publicUrl = url,
+		coverUrl = poster ?: profile.coverUrl,
+		largeCoverUrl = poster ?: profile.largeCoverUrl,
+		chapters = null,
+		sourceData = null,
+	)
 }
 
 internal fun shouldOpenTrackingRelationSheet(item: EntityRelationItem): Boolean {

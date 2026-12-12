@@ -3910,6 +3910,21 @@ class DetailsViewModel @Inject constructor(
         loadingJob = doLoad(force = true)
     }
 
+    /**
+     * Reload the currently shown work with a different remote url (e.g. an actress
+     * profile's genre/sort query) without pushing a new details page. Keeps the same
+     * manga id so history/favourites stay attached; the differing url/publicUrl make
+     * intent resolution fetch remote instead of returning the cached unfiltered row.
+     */
+    fun loadContentInPlace(content: Content) {
+        currentLoadIntentOverride = ContentIntent.of(content)
+        if (content.id != 0L) {
+            activeMangaIdFlow.value = content.id
+        }
+        loadingJob.cancel()
+        loadingJob = doLoad(force = true)
+    }
+
     fun refreshSourceBindings() {
         sourceBindingsRefreshJob?.cancel()
         sourceBindingsRefreshJob = launchJob(Dispatchers.IO) {
