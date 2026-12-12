@@ -112,3 +112,6 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
   page keeps the existing Play/download server selection.
 - Playback root cause still open: on-device diag pre-v28 shows all mirrors none; v28 diag
   stages (redirSame/targetEmpty/packMiss:code...) pending user reproduction on MIDA-893.
+- APK `fe5d378`: verify-branch success (run 48906996958), downloaded to
+  `~/animez-apks/animez-fe5d378.apk` + `/sdcard/Download/animez-fe5d378.apk`;
+  dex-verified ReloadContentInPlace/loadContentInPlace/toVideoContent present.
