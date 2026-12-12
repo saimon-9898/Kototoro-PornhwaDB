@@ -24,7 +24,10 @@ data class VideoCandidate(
     val mediaKind: PlaybackMediaKind = PlaybackMediaKind.AUTO,
 )
 
-suspend fun ContentRepository.resolveVideoCandidates(chapter: ContentChapter): List<VideoCandidate> {
+suspend fun ContentRepository.resolveVideoCandidates(
+    chapter: ContentChapter,
+    onCandidate: (suspend (VideoCandidate) -> Unit)? = null,
+): List<VideoCandidate> {
     val aniyomiRepo = this as? AniyomiAnimeRepository
     if (aniyomiRepo != null) {
         return aniyomiRepo.getVideoListForChapter(chapter)
@@ -57,26 +60,26 @@ suspend fun ContentRepository.resolveVideoCandidates(chapter: ContentChapter): L
             when (event) {
                 is CloudstreamPlaybackEvent.Link -> {
                     val page = event.page
-                    candidates.putIfAbsent(
-                        page.url,
-                        VideoCandidate(
-                            url = page.url,
-                            title = buildFallbackTitle(page),
-                            resolution = page.playbackQuality,
-                            headers = page.headers?.takeIf { it.isNotEmpty() },
-                            subtitleTracks = page.externalSubtitleTracks.map { it.toCloudstreamPlaybackSubtitle() },
-                            isTorrent = event.type == ExtractorLinkType.MAGNET ||
-                                event.type == ExtractorLinkType.TORRENT ||
-                                page.url.isTorrentLocator(),
-                            mediaKind = when (event.type) {
-                                ExtractorLinkType.M3U8 -> PlaybackMediaKind.HLS
-                                ExtractorLinkType.DASH -> PlaybackMediaKind.DASH
-                                ExtractorLinkType.MAGNET, ExtractorLinkType.TORRENT -> PlaybackMediaKind.TORRENT
-                                ExtractorLinkType.VIDEO -> PlaybackMediaKind.PROGRESSIVE
-                                else -> inferPlaybackMediaKind(page.url)
-                            },
-                        ),
+                    val candidate = VideoCandidate(
+                        url = page.url,
+                        title = buildFallbackTitle(page),
+                        resolution = page.playbackQuality,
+                        headers = page.headers?.takeIf { it.isNotEmpty() },
+                        subtitleTracks = page.externalSubtitleTracks.map { it.toCloudstreamPlaybackSubtitle() },
+                        isTorrent = event.type == ExtractorLinkType.MAGNET ||
+                            event.type == ExtractorLinkType.TORRENT ||
+                            page.url.isTorrentLocator(),
+                        mediaKind = when (event.type) {
+                            ExtractorLinkType.M3U8 -> PlaybackMediaKind.HLS
+                            ExtractorLinkType.DASH -> PlaybackMediaKind.DASH
+                            ExtractorLinkType.MAGNET, ExtractorLinkType.TORRENT -> PlaybackMediaKind.TORRENT
+                            ExtractorLinkType.VIDEO -> PlaybackMediaKind.PROGRESSIVE
+                            else -> inferPlaybackMediaKind(page.url)
+                        },
                     )
+                    if (candidates.putIfAbsent(page.url, candidate) == null) {
+                        onCandidate?.invoke(candidate)
+                    }
                 }
                 is CloudstreamPlaybackEvent.Subtitle -> {
                     subtitles.putIfAbsent(

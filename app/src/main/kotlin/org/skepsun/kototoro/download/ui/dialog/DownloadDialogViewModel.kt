@@ -7,9 +7,12 @@ import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -333,7 +336,22 @@ class DownloadDialogViewModel @Inject constructor(
         val repo = mangaRepositoryFactory.create(firstManga.source)
 
         runCatchingCancellable {
-            val candidates = repo.resolveVideoCandidates(firstChapter)
+            val publishLock = Any()
+            val streamed = mutableListOf<VideoFileOption>()
+            val candidates = repo.resolveVideoCandidates(firstChapter) { candidate ->
+                // Stream each server into the picker as soon as it resolves, instead of
+                // waiting for every mirror (sequential in the provider) to finish.
+                if (candidate.url.isNotBlank() && candidate.title.isNotBlank()) {
+                    synchronized(publishLock) {
+                        val basic = basicVideoFileOption(candidate)
+                        if (streamed.none { it.key == basic.key } && streamed.size < MAX_DESCRIBED_FILES) {
+                            streamed += basic
+                            videoFiles.value = streamed.toList()
+                            videoQualities.value = streamed.map { it.key }.distinct()
+                        }
+                    }
+                }
+            }
                 .filter { it.url.isNotBlank() && it.title.isNotBlank() }
                 .distinctBy { it.url }
             PlaybackDiagFile.log(
@@ -342,14 +360,64 @@ class DownloadDialogViewModel @Inject constructor(
                     candidates.joinToString { "${it.title.take(24)}|${it.mediaKind}|${it.resolution}" },
             )
             if (candidates.isEmpty()) return@runCatchingCancellable
-            // Describing a file costs a request, so only the first few are probed.
-            val described = candidates.take(MAX_DESCRIBED_FILES).map { describe(it) }
-            videoFiles.value = described
-            videoQualities.value = described.map { it.key }.distinct()
+            // Publish basics immediately from candidate data (no network), then enrich
+            // size/duration/speed in parallel so the picker is usable right away instead
+            // of staying on "Fetching video qualities..." behind sequential probes.
+            val limited = candidates.take(MAX_DESCRIBED_FILES)
+            val basics = limited.map { basicVideoFileOption(it) }
+            videoFiles.value = basics
+            videoQualities.value = basics.map { it.key }.distinct()
+            coroutineScope {
+                limited.mapIndexed { index, candidate ->
+                    async {
+                        val enriched = try {
+                            withTimeoutOrNull(ENRICH_TIMEOUT_MS) { describe(candidate) }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            null
+                        } ?: basics[index]
+                        synchronized(publishLock) {
+                            val current = videoFiles.value ?: basics
+                            videoFiles.value = current.mapIndexed { i, option ->
+                                if (i == index) enriched else option
+                            }
+                            videoQualities.value = videoFiles.value.orEmpty().map { it.key }.distinct()
+                        }
+                    }
+                }.awaitAll()
+            }
         }.onFailure {
             it.printStackTraceDebug()
             PlaybackDiagFile.logThrowable("Download", "file resolution failed", it)
         }
+    }
+
+    /** Label from candidate data only (no network): shown instantly, enriched later. */
+    private fun basicVideoFileOption(candidate: VideoCandidate): VideoFileOption {
+        val resolution = candidate.resolution
+            ?: Regex("""(\d{3,4})p""").find(candidate.title)?.groupValues?.get(1)?.toIntOrNull()
+        val kind = when (candidate.mediaKind) {
+            PlaybackMediaKind.HLS -> "HLS"
+            PlaybackMediaKind.DASH -> "DASH"
+            PlaybackMediaKind.TORRENT -> "TORRENT"
+            PlaybackMediaKind.PROGRESSIVE -> "MP4"
+            else -> detectKind(candidate.url)
+        }
+        val label = buildString {
+            append(candidate.title.trim().ifEmpty { kind })
+            resolution?.let { append(" · ").append(it).append('p') }
+            append(" · ").append(kind)
+        }
+        return VideoFileOption(
+            key = candidate.title.trim(),
+            label = label,
+            kind = kind,
+            resolution = resolution,
+            durationMs = null,
+            sizeBytes = null,
+            speedQuality = null,
+        )
     }
 
     private suspend fun describe(candidate: VideoCandidate): VideoFileOption {
@@ -403,15 +471,17 @@ class DownloadDialogViewModel @Inject constructor(
         else -> "FILE"
     }
 
-    private suspend fun httpText(url: String, headers: Map<String, String>): String? = runCatching {
-        val request = Request.Builder().url(url).apply {
-            headers.forEach { (name, value) -> header(name, value) }
-        }.get().build()
-        httpClient.newCall(request).await().use { response ->
-            if (!response.isSuccessful) return null
-            response.body.string()
-        }
-    }.getOrNull()
+    private suspend fun httpText(url: String, headers: Map<String, String>): String? = withTimeoutOrNull(HTTP_TIMEOUT_MS) {
+        runCatching {
+            val request = Request.Builder().url(url).apply {
+                headers.forEach { (name, value) -> header(name, value) }
+            }.get().build()
+            httpClient.newCall(request).await().use { response ->
+                if (!response.isSuccessful) return@runCatching null
+                response.body.string()
+            }
+        }.getOrNull()
+    }
 
     /**
      * Length of an HLS stream: the sum of its segment durations, following the first variant when
@@ -518,38 +588,50 @@ class DownloadDialogViewModel @Inject constructor(
     }
 
     /** Measure approximate throughput reading up to PROBE_BYTES with a Range request. */
-    private suspend fun probeThroughput(url: String, headers: Map<String, String>): Long? = runCatching {
+    private suspend fun probeThroughput(url: String, headers: Map<String, String>): Long? {
         val request = Request.Builder().url(url).apply {
             headers.forEach { (name, value) -> header(name, value) }
             header("Range", "bytes=0-${PROBE_BYTES - 1}")
         }.get().build()
         val startedNs = System.nanoTime()
-        httpClient.newCall(request).await().use { response ->
-            if (!response.isSuccessful && response.code != 206) return null
-            val body = response.body
-            val buf = okio.Buffer()
-            var readTotal = 0L
-            val source = body.source()
-            while (readTotal < PROBE_BYTES) {
-                val n = source.read(buf, PROBE_BYTES - readTotal)
-                if (n == -1L) break
-                buf.clear()
-                readTotal += n
+        var readTotal = 0L
+        try {
+            withTimeout(PROBE_TIMEOUT_MS) {
+                httpClient.newCall(request).await().use { response ->
+                    if (!response.isSuccessful && response.code != 206) return null
+                    val body = response.body
+                    val buf = okio.Buffer()
+                    val source = body.source()
+                    while (readTotal < PROBE_BYTES) {
+                        val n = source.read(buf, PROBE_BYTES - readTotal)
+                        if (n == -1L) break
+                        buf.clear()
+                        readTotal += n
+                    }
+                }
             }
-            val elapsedNs = (System.nanoTime() - startedNs).coerceAtLeast(1L)
-            if (readTotal <= 0L) null else readTotal * 1_000_000_000L / elapsedNs
+        } catch (e: TimeoutCancellationException) {
+            // Slow server: classify from bytes read so far instead of hanging.
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
         }
-    }.getOrNull()
+        val elapsedNs = (System.nanoTime() - startedNs).coerceAtLeast(1L)
+        return if (readTotal <= 0L) null else readTotal * 1_000_000_000L / elapsedNs
+    }
 
     /** Total size from a HEAD request; null when the server does not report it. */
-    private suspend fun probeSize(url: String, headers: Map<String, String>): Long? = runCatching {
-        val request = Request.Builder().url(url).apply {
-            headers.forEach { (name, value) -> header(name, value) }
-        }.head().build()
-        httpClient.newCall(request).await().use { response ->
-            response.header("Content-Length")?.toLongOrNull()
-        }
-    }.getOrNull()
+    private suspend fun probeSize(url: String, headers: Map<String, String>): Long? = withTimeoutOrNull(HTTP_TIMEOUT_MS) {
+        runCatching {
+            val request = Request.Builder().url(url).apply {
+                headers.forEach { (name, value) -> header(name, value) }
+            }.head().build()
+            httpClient.newCall(request).await().use { response ->
+                response.header("Content-Length")?.toLongOrNull()
+            }
+        }.getOrNull()
+    }
 
     private fun formatDuration(ms: Long): String {
         val totalSeconds = ms / 1000
@@ -585,6 +667,9 @@ class DownloadDialogViewModel @Inject constructor(
     private companion object {
         const val MAX_DESCRIBED_FILES = 12
         const val PROBE_BYTES = 256 * 1024L
+        const val HTTP_TIMEOUT_MS = 5_000L
+        const val PROBE_TIMEOUT_MS = 3_000L
+        const val ENRICH_TIMEOUT_MS = 9_000L
         const val SPEED_FAST_BPS = 1_500_000L   // ~1.5 MB/s
         const val SPEED_SLOW_BPS = 400_000L     // ~400 KB/s
     }

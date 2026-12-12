@@ -115,3 +115,12 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
 - APK `fe5d378`: verify-branch success (run 48906996958), downloaded to
   `~/animez-apks/animez-fe5d378.apk` + `/sdcard/Download/animez-fe5d378.apk`;
   dex-verified ReloadContentInPlace/loadContentInPlace/toVideoContent present.
+
+## Round 8: download dialog "Fetching video qualities..." hang
+- Root cause: loadAvailableVideoQualities waited for ALL mirrors to resolve, then described
+  up to 12 candidates SEQUENTIALLY (playlist fetch + size fetch + 256KB speed probe each,
+  no timeouts). Fix: publish basic labels streaming as each server resolves
+  (VideoCandidateResolver onCandidate callback), publish basics immediately after resolve,
+  enrich size/duration/speed in PARALLEL (async/awaitAll, per-item publish, synchronized),
+  per-candidate 9s budget; httpText/probeSize 5s timeouts; speed probe 3s cap classifying
+  slow servers from partial bytes instead of hanging.
