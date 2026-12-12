@@ -124,3 +124,6 @@ speed/ETA; app-side implemented here. CloudStream has no provider filter/sort ho
   enrich size/duration/speed in PARALLEL (async/awaitAll, per-item publish, synchronized),
   per-candidate 9s budget; httpText/probeSize 5s timeouts; speed probe 3s cap classifying
   slow servers from partial bytes instead of hanging.
+- APK `2c0d35c`: verify-branch success (run 48913721499) after fixing prohibited return in
+  probeThroughput; downloaded to ~/animez-apks/animez-2c0d35c.apk + /sdcard/Download/.
+  Dex-verified basicVideoFileOption present.
