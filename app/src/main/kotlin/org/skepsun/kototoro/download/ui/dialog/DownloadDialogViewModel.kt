@@ -595,18 +595,22 @@ class DownloadDialogViewModel @Inject constructor(
         }.get().build()
         val startedNs = System.nanoTime()
         var readTotal = 0L
+        var badResponse = false
         try {
             withTimeout(PROBE_TIMEOUT_MS) {
                 httpClient.newCall(request).await().use { response ->
-                    if (!response.isSuccessful && response.code != 206) return null
-                    val body = response.body
-                    val buf = okio.Buffer()
-                    val source = body.source()
-                    while (readTotal < PROBE_BYTES) {
-                        val n = source.read(buf, PROBE_BYTES - readTotal)
-                        if (n == -1L) break
-                        buf.clear()
-                        readTotal += n
+                    if (!response.isSuccessful && response.code != 206) {
+                        badResponse = true
+                    } else {
+                        val body = response.body
+                        val buf = okio.Buffer()
+                        val source = body.source()
+                        while (readTotal < PROBE_BYTES) {
+                            val n = source.read(buf, PROBE_BYTES - readTotal)
+                            if (n == -1L) break
+                            buf.clear()
+                            readTotal += n
+                        }
                     }
                 }
             }
@@ -617,6 +621,7 @@ class DownloadDialogViewModel @Inject constructor(
         } catch (e: Exception) {
             return null
         }
+        if (badResponse) return null
         val elapsedNs = (System.nanoTime() - startedNs).coerceAtLeast(1L)
         return if (readTotal <= 0L) null else readTotal * 1_000_000_000L / elapsedNs
     }
